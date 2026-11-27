@@ -58,11 +58,11 @@ function ItemCardImage({ title, imageUrl }: { title: string; imageUrl: string })
   }
 
   return (
-    <div className="aspect-[4/3] w-full overflow-hidden bg-black/15">
+    <div className="aspect-[4/3] w-full overflow-hidden flex items-center justify-center bg-white/95 px-4 pb-3 pt-11">
       <img
         src={imageUrl}
         alt={title}
-        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         onError={() => setFailed(true)}
       />
     </div>
@@ -464,11 +464,11 @@ export function MemberSpace({
                   <div className="relative">
                     <ItemCardImage title={item.title} imageUrl={item.imageUrl} />
                     <span
-                      className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-md"
+                      className="absolute left-3 top-3 rounded-full border border-slate-900/10 px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur-md"
                       style={{
                         backgroundColor: palette.isDark
-                          ? 'rgba(15, 23, 42, 0.82)'
-                          : 'rgba(255, 255, 255, 0.92)',
+                          ? 'rgba(15, 23, 42, 0.88)'
+                          : 'rgba(255, 255, 255, 0.94)',
                         color: priority.badgeText,
                       }}
                     >
@@ -476,11 +476,11 @@ export function MemberSpace({
                     </span>
                     {item.priceLabel && (
                       <span
-                        className="absolute right-3 top-3 rounded-full px-2.5 py-1 text-[11px] font-bold backdrop-blur-md"
+                        className="absolute right-3 top-3 rounded-full border border-slate-900/10 px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur-md"
                         style={{
                           backgroundColor: palette.isDark
-                            ? 'rgba(15, 23, 42, 0.85)'
-                            : 'rgba(255, 255, 255, 0.94)',
+                            ? 'rgba(15, 23, 42, 0.9)'
+                            : 'rgba(255, 255, 255, 0.96)',
                           color: palette.textPrimary,
                         }}
                       >

@@ -243,11 +243,11 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
               </label>
             </div>
             {imageUrl && (
-              <div className="mt-2 relative h-32 w-full overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
+              <div className="mt-2 relative h-40 w-full overflow-hidden rounded-xl border border-slate-700 bg-white/95 flex items-center justify-center p-3">
                 <img
                   src={imageUrl}
                   alt="Prévia do item"
-                  className="h-full w-full object-cover"
+                  className="max-h-full max-w-full object-contain"
                 />
                 <button
                   type="button"
