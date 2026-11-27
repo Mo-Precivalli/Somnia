@@ -1102,7 +1102,7 @@ export function MemberSpace({
                       </p>
                     )}
 
-                    {!effectiveIsOwner && item.purchaseStatus === 'reserved' && (
+                    {!isOwner && item.purchaseStatus === 'reserved' && (
                       <div
                         className="mt-3 rounded-2xl px-3 py-2 text-[11px] font-semibold flex items-center justify-between gap-2"
                         style={{
@@ -1139,7 +1139,7 @@ export function MemberSpace({
                       </div>
                     )}
 
-                    {!effectiveIsOwner && item.secretNote && (
+                    {!isOwner && item.secretNote && (
                       <div
                         className="mt-2.5 rounded-2xl px-3 py-2 text-[11px] leading-relaxed"
                         style={{
@@ -1182,7 +1182,7 @@ export function MemberSpace({
 
                         {!effectiveIsOwner &&
                           (() => {
-                            const hasSecret = Boolean(item.secretNote.trim());
+                            const hasSecret = !previewAsVisitor && Boolean(item.secretNote.trim());
                             const noteCount = hasSecret
                               ? item.secretNote.split(/\n+/).filter((l) => l.trim()).length
                               : 0;
@@ -1191,6 +1191,12 @@ export function MemberSpace({
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => {
+                                  if (previewAsVisitor) {
+                                    setFeedback(
+                                      'Modo visitante ativo: os recados secretos dos amigos ficam ocultos para você para não estragar a surpresa.',
+                                    );
+                                    return;
+                                  }
                                   setSecretModalItem(item);
                                   setSecretDraft(item.secretNote);
                                 }}

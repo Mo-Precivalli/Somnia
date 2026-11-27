@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ClipboardPaste, ImagePlus, Link2, Loader2, Sparkles, X } from 'lucide-react';
 import { uploadCompressedImage } from '@/lib/image-client';
-import { getContrastTextColor, PRIORITY_META } from '@/lib/themes';
+import { getContrastTextColor, hexToSoftRgba, PRIORITY_META } from '@/lib/themes';
 import type { ItemPriority, PublicWishlistItem } from '@/lib/types';
 
 interface ItemModalProps {
@@ -14,6 +14,12 @@ interface ItemModalProps {
 }
 
 const PRIORITIES: ItemPriority[] = ['sonho', 'quero_muito', 'lembrancinha'];
+
+const PRIORITY_DESCRIPTIONS: Record<ItemPriority, string> = {
+  sonho: 'Estou precisando ou sonhando com isso agora!',
+  quero_muito: 'Vou amar muito se alguém me der.',
+  lembrancinha: 'Sem pressa, uma ótima opção para não errar.',
+};
 
 export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModalProps) {
   const [url, setUrl] = useState(initialItem?.url ?? '');
@@ -231,37 +237,59 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Nível de desejo
-              </label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as ItemPriority)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400"
-              >
-                {PRIORITIES.map((p) => (
-                  <option key={p} value={p}>
-                    {PRIORITY_META[p].emoji} {PRIORITY_META[p].label}
-                  </option>
-                ))}
-              </select>
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-2">
+              Nível de desejo
+            </label>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Nível de desejo">
+              {PRIORITIES.map((p) => {
+                const active = priority === p;
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setPriority(p)}
+                    className="flex items-center justify-center gap-1.5 rounded-full border px-2.5 py-2 text-xs font-bold transition cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: hexToSoftRgba(accentHex, 0.2),
+                            borderColor: accentHex,
+                            color: '#ffffff',
+                            boxShadow: `0 0 14px -6px ${accentHex}`,
+                          }
+                        : {
+                            backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                            borderColor: 'rgba(51, 65, 85, 0.9)',
+                            color: '#cbd5e1',
+                          }
+                    }
+                  >
+                    <span>{PRIORITY_META[p].emoji}</span>
+                    <span className="truncate">{PRIORITY_META[p].label}</span>
+                  </button>
+                );
+              })}
             </div>
+            <p className="mt-1.5 text-[11px] font-medium" style={{ color: accentHex }}>
+              {PRIORITY_DESCRIPTIONS[priority]}
+            </p>
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Faixa de preço (opcional)
-              </label>
-              <input
-                type="text"
-                maxLength={28}
-                value={priceLabel}
-                onChange={(e) => setPriceLabel(e.target.value)}
-                placeholder="Ex: 149,90 ou R$ 200"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Faixa de preço (opcional)
+            </label>
+            <input
+              type="text"
+              maxLength={28}
+              value={priceLabel}
+              onChange={(e) => setPriceLabel(e.target.value)}
+              placeholder="Ex: 149,90 ou R$ 200"
+              className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+            />
           </div>
 
           <div>
