@@ -1,27 +1,11 @@
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { NextResponse } from 'next/server';
+import {
+  isGenericStorePlaceholder,
+  isPrivateOrReservedIp,
+} from '@/lib/link-preview-utils';
 import { getCurrentViewerId } from '@/lib/session';
-
-function isPrivateOrReservedIp(ip: string): boolean {
-  const lower = ip.toLowerCase();
-  if (lower === '::1' || lower === '::') return true;
-  if (lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:')) {
-    return true;
-  }
-  const clean = lower.startsWith('::ffff:') ? lower.slice(7) : lower;
-  const parts = clean.split('.').map((n) => Number(n));
-  if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
-    return isIP(clean) === 0 ? false : true;
-  }
-  const [a, b] = parts;
-  if (a === 10 || a === 127 || a === 0) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  return false;
-}
 
 async function assertPublicTarget(rawUrl: string): Promise<URL> {
   const parsed = new URL(rawUrl);
@@ -153,20 +137,21 @@ export async function POST(request: Request) {
         }
       }
 
+      const filtered = isGenericStorePlaceholder(title, imageUrl);
       const priceLabel = priceAmount ? `R$ ${priceAmount.replace('.', ',')}` : '';
 
-      if (!title && !imageUrl) {
+      if (!filtered.title && !filtered.imageUrl) {
         return NextResponse.json({
           ok: false,
           fallbackMessage:
-            'Não encontramos foto/título nesse link — você pode colar a imagem e o nome abaixo.',
+            'Essa loja não liberou os dados do produto automaticamente — preencha o nome e cole o link da foto abaixo!',
         });
       }
 
       return NextResponse.json({
         ok: true,
-        title: title.slice(0, 90),
-        imageUrl,
+        title: filtered.title.slice(0, 90),
+        imageUrl: filtered.imageUrl,
         priceLabel: priceLabel.slice(0, 28),
       });
     } catch {

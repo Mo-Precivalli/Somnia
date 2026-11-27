@@ -9,6 +9,10 @@ import {
   SIXTY_DAYS_MS,
   verifyPin,
 } from '../src/lib/domain.ts';
+import {
+  isGenericStorePlaceholder,
+  isPrivateOrReservedIp,
+} from '../src/lib/link-preview-utils.ts';
 import { getDaysUntilBirthday } from '../src/lib/themes.ts';
 import type { MemberRecord, SomniaDatabase, WishlistItemRecord } from '../src/lib/types.ts';
 
@@ -144,4 +148,34 @@ test('Cálculo de dias até o próximo aniversário trata hoje e virada de ano',
   assert.equal(getDaysUntilBirthday(27, 11, ref), 0);
   assert.equal(getDaysUntilBirthday(30, 11, ref), 3);
   assert.equal(getDaysUntilBirthday(5, 1, ref), 39);
+});
+
+test('Validação de IP permite IPv6 público e bloqueia endereços locais/privados', () => {
+  assert.equal(isPrivateOrReservedIp('2600:9000:21f8:1200::1'), false);
+  assert.equal(isPrivateOrReservedIp('2001:4860:4860::8888'), false);
+  assert.equal(isPrivateOrReservedIp('54.239.28.85'), false);
+
+  assert.equal(isPrivateOrReservedIp('::1'), true);
+  assert.equal(isPrivateOrReservedIp('fe80::1'), true);
+  assert.equal(isPrivateOrReservedIp('fc00::1'), true);
+  assert.equal(isPrivateOrReservedIp('127.0.0.1'), true);
+  assert.equal(isPrivateOrReservedIp('169.254.169.254'), true);
+  assert.equal(isPrivateOrReservedIp('10.0.0.1'), true);
+  assert.equal(isPrivateOrReservedIp('::ffff:127.0.0.1'), true);
+});
+
+test('Filtro de placeholders descarta títulos genéricos e logo da Amazon, preservando produtos reais', () => {
+  const generic = isGenericStorePlaceholder(
+    'Amazon',
+    'https://m.media-amazon.com/images/G/01/social_share/amazon_logo._CB635397845_.png',
+  );
+  assert.equal(generic.title, '');
+  assert.equal(generic.imageUrl, '');
+
+  const realProduct = isGenericStorePlaceholder(
+    'Box O Castelo Animado - Capa Dura',
+    'https://m.media-amazon.com/images/I/81abc123.jpg',
+  );
+  assert.equal(realProduct.title, 'Box O Castelo Animado - Capa Dura');
+  assert.equal(realProduct.imageUrl, 'https://m.media-amazon.com/images/I/81abc123.jpg');
 });
