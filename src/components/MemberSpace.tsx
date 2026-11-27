@@ -24,14 +24,19 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import {
-  ACCENTS,
+  BACKGROUND_PATTERNS,
   BANNERS,
+  CARD_RADIUS_META,
+  FONT_STYLES,
   formatBirthdayShort,
   getDaysUntilBirthday,
   getStoreNameFromUrl,
+  GRID_DENSITY_META,
+  normalizeMemberTheme,
   PALETTES,
   parsePriceForSort,
   PRIORITY_META,
+  resolveThemeAccent,
 } from '@/lib/themes';
 import {
   ITEM_PRIORITIES,
@@ -126,10 +131,17 @@ export function MemberSpace({
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string>('');
 
-  const activeTheme = customizeOpen ? draftTheme : owner.theme;
-  const palette = PALETTES[activeTheme.palette];
-  const accent = ACCENTS[activeTheme.accent];
+  const activeTheme = normalizeMemberTheme(customizeOpen ? draftTheme : owner.theme);
+  const palette = PALETTES[activeTheme.palette] ?? PALETTES['noite-astral'];
+  const accent = resolveThemeAccent(activeTheme);
   const bannerPreset = BANNERS[activeTheme.banner];
+  const bgPatternStyle = BACKGROUND_PATTERNS[activeTheme.backgroundPattern].buildStyle(
+    accent.hex,
+    palette.isDark,
+  );
+  const fontStyle = FONT_STYLES[activeTheme.font];
+  const cardRadiusClass = CARD_RADIUS_META[activeTheme.cardRadius].className;
+  const gridDensityClass = GRID_DENSITY_META[activeTheme.gridDensity].gridClass;
 
   const memberNameById = useMemo(
     () => new Map(allMembers.map((m) => [m.id, m.name])),
@@ -207,6 +219,13 @@ export function MemberSpace({
         border: `2px solid ${accent.hex}66`,
       };
     }
+    if (activeTheme.cardStyle === 'elevado') {
+      return {
+        backgroundColor: palette.surfaceBg,
+        border: `1px solid ${accent.hex}55`,
+        boxShadow: `0 16px 38px -14px ${accent.hex}66`,
+      };
+    }
     return {
       backgroundColor: palette.isDark ? 'rgba(20, 27, 51, 0.72)' : 'rgba(255, 255, 255, 0.78)',
       backdropFilter: 'blur(12px)',
@@ -279,12 +298,19 @@ export function MemberSpace({
 
   return (
     <div
-      className="min-h-[calc(100vh-64px)] transition-colors duration-300 pb-24 md:pb-14"
-      style={{ backgroundColor: palette.pageBg, color: palette.textPrimary }}
+      className={`min-h-[calc(100vh-64px)] transition-all duration-300 ${
+        customizeOpen ? 'pb-[60vh] md:pb-14 md:pr-[400px]' : 'pb-24 md:pb-14'
+      }`}
+      style={{
+        backgroundColor: palette.pageBg,
+        color: palette.textPrimary,
+        fontFamily: fontStyle.fontFamily,
+        ...bgPatternStyle,
+      }}
     >
       <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
         {/* Cabeçalho simétrico do cantinho */}
-        <section className="overflow-hidden rounded-3xl" style={cardSurfaceStyle()}>
+        <section className={`overflow-hidden ${cardRadiusClass}`} style={cardSurfaceStyle()}>
           <div
             className="h-32 sm:h-44 w-full relative bg-cover bg-center"
             style={
@@ -295,10 +321,7 @@ export function MemberSpace({
                       accent.hex,
                       palette.isDark,
                     ),
-                    backgroundSize:
-                      activeTheme.banner === 'grade-suave'
-                        ? '24px 24px, 24px 24px, auto'
-                        : 'cover',
+                    backgroundSize: bannerPreset.backgroundSize ?? 'cover',
                   }
             }
           >
@@ -571,7 +594,7 @@ export function MemberSpace({
 
         {/* Grade simétrica de itens */}
         {displayedItems.length === 0 ? (
-          <div className="mt-6 rounded-3xl p-10 text-center" style={cardSurfaceStyle()}>
+          <div className={`mt-6 ${cardRadiusClass} p-10 text-center`} style={cardSurfaceStyle()}>
             <Gift className="h-10 w-10 mx-auto opacity-50" style={{ color: accent.hex }} />
             <h3 className="mt-3 text-base font-bold">
               {activeTab === 'vitrine'
@@ -607,7 +630,7 @@ export function MemberSpace({
             )}
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className={`mt-6 grid ${gridDensityClass} gap-5`}>
             {displayedItems.map((item) => {
               const priority = PRIORITY_META[item.priority];
               const buyerName = item.checkedBy
@@ -619,7 +642,7 @@ export function MemberSpace({
               return (
                 <article
                   key={item.id}
-                  className="group flex flex-col overflow-hidden rounded-3xl transition-transform duration-200 hover:-translate-y-0.5"
+                  className={`group flex flex-col overflow-hidden ${cardRadiusClass} transition-transform duration-200 hover:-translate-y-0.5`}
                   style={cardSurfaceStyle()}
                 >
                   <div className="relative">

@@ -7,6 +7,7 @@ import {
   isValidPin,
   projectStateForViewer,
   purgeExpiredArchivedItems,
+  sanitizeTheme,
   SIXTY_DAYS_MS,
   verifyPin,
 } from '../src/lib/domain.ts';
@@ -17,8 +18,10 @@ import {
 } from '../src/lib/link-preview-utils.ts';
 import {
   formatPriceLabel,
+  getContrastTextColor,
   getDaysUntilBirthday,
   getStoreNameFromUrl,
+  normalizeMemberTheme,
   parsePriceForSort,
 } from '../src/lib/themes.ts';
 import type { MemberRecord, SomniaDatabase, WishlistItemRecord } from '../src/lib/types.ts';
@@ -281,4 +284,37 @@ test('Filtro de placeholders descarta títulos genéricos e logo da Amazon, pres
   );
   assert.equal(realProduct.title, 'Box O Castelo Animado - Capa Dura');
   assert.equal(realProduct.imageUrl, 'https://m.media-amazon.com/images/I/81abc123.jpg');
+});
+
+test('Personalização valida novos temas, cor livre HEX, contraste automático e retrocompatibilidade', () => {
+  const baseFallback = normalizeMemberTheme(undefined);
+  assert.equal(baseFallback.palette, 'noite-astral');
+  assert.equal(baseFallback.backgroundPattern, 'liso');
+  assert.equal(baseFallback.font, 'jakarta');
+
+  const sanitized = sanitizeTheme(
+    {
+      palette: 'veludo-ameixa',
+      customAccentHex: '#FF6B9D',
+      backgroundPattern: 'estrelas',
+      font: 'playfair',
+      cardStyle: 'elevado',
+      cardRadius: 'pilula',
+      gridDensity: 'compacto',
+    },
+    baseFallback,
+  );
+  assert.equal(sanitized.palette, 'veludo-ameixa');
+  assert.equal(sanitized.customAccentHex, '#ff6b9d');
+  assert.equal(sanitized.backgroundPattern, 'estrelas');
+  assert.equal(sanitized.font, 'playfair');
+  assert.equal(sanitized.cardStyle, 'elevado');
+  assert.equal(sanitized.cardRadius, 'pilula');
+  assert.equal(sanitized.gridDensity, 'compacto');
+
+  const invalidHex = sanitizeTheme({ customAccentHex: 'javascript:alert(1)' }, baseFallback);
+  assert.equal(invalidHex.customAccentHex, '');
+
+  assert.equal(getContrastTextColor('#facc15'), '#0f172a');
+  assert.equal(getContrastTextColor('#4f46e5'), '#ffffff');
 });

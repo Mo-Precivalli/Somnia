@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Delete, KeyRound, Lock, Sparkles, X } from 'lucide-react';
-import { ACCENTS, formatBirthdayShort, getDaysUntilBirthday, PALETTES } from '@/lib/themes';
+import {
+  formatBirthdayShort,
+  getDaysUntilBirthday,
+  PALETTES,
+  resolveThemeAccent,
+} from '@/lib/themes';
 import type { MemberId, PublicMember } from '@/lib/types';
 import { MemberAvatar } from './MemberAvatar';
 
@@ -97,8 +102,8 @@ export function ProfileGate({ members, onAuthenticated }: ProfileGateProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {members.map((member) => {
-            const accent = ACCENTS[member.theme.accent];
-            const palette = PALETTES[member.theme.palette];
+            const accent = resolveThemeAccent(member.theme);
+            const palette = PALETTES[member.theme.palette] ?? PALETTES['noite-astral'];
             const birthdayStr = formatBirthdayShort(member.birthdayDay, member.birthdayMonth);
             const daysLeft = getDaysUntilBirthday(member.birthdayDay, member.birthdayMonth);
 
@@ -223,10 +228,10 @@ export function ProfileGate({ members, onAuthenticated }: ProfileGateProps) {
                       className="h-12 w-11 rounded-2xl border flex items-center justify-center text-xl font-bold transition-all"
                       style={{
                         borderColor: filled
-                          ? ACCENTS[selectedMember.theme.accent].hex
+                          ? resolveThemeAccent(selectedMember.theme).hex
                           : 'rgba(148,163,184,0.28)',
                         backgroundColor: filled
-                          ? ACCENTS[selectedMember.theme.accent].softHex
+                          ? resolveThemeAccent(selectedMember.theme).softHex
                           : 'rgba(15,23,42,0.7)',
                       }}
                     >

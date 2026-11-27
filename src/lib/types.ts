@@ -4,12 +4,16 @@ export type MemberId = (typeof MEMBER_IDS)[number];
 
 export const THEME_PALETTE_IDS = [
   'noite-astral',
+  'oceano-calmo',
+  'cyber-noite',
+  'veludo-ameixa',
+  'floresta-noturna',
+  'cafe-expresso',
   'lavanda-sonho',
   'bosque-sereno',
   'terracota-solar',
-  'oceano-calmo',
   'rosa-quartzo',
-  'cyber-noite',
+  'ceu-algodao',
   'papel-minimalista',
 ] as const;
 
@@ -18,10 +22,14 @@ export type ThemePaletteId = (typeof THEME_PALETTE_IDS)[number];
 export const ACCENT_COLOR_IDS = [
   'indigo',
   'violet',
+  'lavender',
   'rose',
   'coral',
+  'ruby',
   'amber',
+  'gold',
   'emerald',
+  'mint',
   'cyan',
   'slate',
 ] as const;
@@ -34,13 +42,45 @@ export const BANNER_PRESET_IDS = [
   'ondas',
   'grade-suave',
   'horizonte',
+  'nebulosa',
+  'mosaico',
+  'por-do-sol',
 ] as const;
 
 export type BannerPresetId = (typeof BANNER_PRESET_IDS)[number];
 
-export const CARD_STYLE_IDS = ['vidro', 'solido', 'contorno'] as const;
+export const CARD_STYLE_IDS = ['vidro', 'solido', 'contorno', 'elevado'] as const;
 
 export type CardStyleId = (typeof CARD_STYLE_IDS)[number];
+
+export const BACKGROUND_PATTERN_IDS = [
+  'liso',
+  'pontilhado',
+  'grade',
+  'estrelas',
+  'diagonal',
+  'brilho-topo',
+] as const;
+
+export type BackgroundPatternId = (typeof BACKGROUND_PATTERN_IDS)[number];
+
+export const FONT_STYLE_IDS = [
+  'jakarta',
+  'playfair',
+  'space',
+  'nunito',
+  'mono',
+] as const;
+
+export type FontStyleId = (typeof FONT_STYLE_IDS)[number];
+
+export const CARD_RADIUS_IDS = ['reto', 'suave', 'pilula'] as const;
+
+export type CardRadiusId = (typeof CARD_RADIUS_IDS)[number];
+
+export const GRID_DENSITY_IDS = ['confortavel', 'compacto'] as const;
+
+export type GridDensityId = (typeof GRID_DENSITY_IDS)[number];
 
 export const ITEM_PRIORITIES = ['sonho', 'quero_muito', 'lembrancinha'] as const;
 
@@ -51,9 +91,14 @@ export type PurchaseStatus = 'available' | 'reserved' | 'purchased';
 export interface MemberTheme {
   palette: ThemePaletteId;
   accent: AccentColorId;
+  customAccentHex?: string;
   banner: BannerPresetId;
   bannerUrl: string;
+  backgroundPattern?: BackgroundPatternId;
+  font?: FontStyleId;
   cardStyle: CardStyleId;
+  cardRadius?: CardRadiusId;
+  gridDensity?: GridDensityId;
 }
 
 export interface MemberRecord {

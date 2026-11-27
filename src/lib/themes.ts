@@ -1,8 +1,13 @@
 import type {
   AccentColorId,
+  BackgroundPatternId,
   BannerPresetId,
+  CardRadiusId,
   CardStyleId,
+  FontStyleId,
+  GridDensityId,
   ItemPriority,
+  MemberTheme,
   ThemePaletteId,
 } from './types';
 
@@ -33,6 +38,71 @@ export const PALETTES: Record<ThemePaletteId, PaletteTokens> = {
     textPrimary: '#f1f5f9',
     textSecondary: '#cbd5e1',
     previewSwatches: ['#0b1020', '#141b33', '#818cf8'],
+  },
+  'oceano-calmo': {
+    id: 'oceano-calmo',
+    label: 'Oceano Calmo',
+    description: 'Azul profundo e sereno',
+    isDark: true,
+    pageBg: '#091826',
+    surfaceBg: '#10253a',
+    surfaceMutedBg: '#16324d',
+    borderColor: 'rgba(56, 189, 248, 0.22)',
+    textPrimary: '#eef8ff',
+    textSecondary: '#b7d4e8',
+    previewSwatches: ['#091826', '#10253a', '#06b6d4'],
+  },
+  'cyber-noite': {
+    id: 'cyber-noite',
+    label: 'Cyber Noite',
+    description: 'Neon limpo em grafite',
+    isDark: true,
+    pageBg: '#0d0d14',
+    surfaceBg: '#171724',
+    surfaceMutedBg: '#222236',
+    borderColor: 'rgba(192, 132, 252, 0.26)',
+    textPrimary: '#f8fafc',
+    textSecondary: '#c4c8db',
+    previewSwatches: ['#0d0d14', '#171724', '#ec4899'],
+  },
+  'veludo-ameixa': {
+    id: 'veludo-ameixa',
+    label: 'Veludo Ameixa',
+    description: 'Roxo escuro aconchegante',
+    isDark: true,
+    pageBg: '#170f21',
+    surfaceBg: '#241735',
+    surfaceMutedBg: '#312047',
+    borderColor: 'rgba(216, 180, 254, 0.22)',
+    textPrimary: '#faf5ff',
+    textSecondary: '#d8c8eb',
+    previewSwatches: ['#170f21', '#241735', '#c084fc'],
+  },
+  'floresta-noturna': {
+    id: 'floresta-noturna',
+    label: 'Floresta Noturna',
+    description: 'Verde musgo sofisticado',
+    isDark: true,
+    pageBg: '#0b1813',
+    surfaceBg: '#12261e',
+    surfaceMutedBg: '#1a352a',
+    borderColor: 'rgba(110, 231, 183, 0.2)',
+    textPrimary: '#ecfdf5',
+    textSecondary: '#b3dcc8',
+    previewSwatches: ['#0b1813', '#12261e', '#34d399'],
+  },
+  'cafe-expresso': {
+    id: 'cafe-expresso',
+    label: 'Café Expresso',
+    description: 'Marrom quente e retrô',
+    isDark: true,
+    pageBg: '#17110e',
+    surfaceBg: '#241a15',
+    surfaceMutedBg: '#32251e',
+    borderColor: 'rgba(251, 191, 36, 0.2)',
+    textPrimary: '#fef7ed',
+    textSecondary: '#dbc6b6',
+    previewSwatches: ['#17110e', '#241a15', '#f59e0b'],
   },
   'lavanda-sonho': {
     id: 'lavanda-sonho',
@@ -73,19 +143,6 @@ export const PALETTES: Record<ThemePaletteId, PaletteTokens> = {
     textSecondary: '#6b4730',
     previewSwatches: ['#fdf6ef', '#ffffff', '#f59e0b'],
   },
-  'oceano-calmo': {
-    id: 'oceano-calmo',
-    label: 'Oceano Calmo',
-    description: 'Azul profundo e sereno',
-    isDark: true,
-    pageBg: '#091826',
-    surfaceBg: '#10253a',
-    surfaceMutedBg: '#16324d',
-    borderColor: 'rgba(56, 189, 248, 0.22)',
-    textPrimary: '#eef8ff',
-    textSecondary: '#b7d4e8',
-    previewSwatches: ['#091826', '#10253a', '#06b6d4'],
-  },
   'rosa-quartzo': {
     id: 'rosa-quartzo',
     label: 'Rosa Quartzo',
@@ -99,18 +156,18 @@ export const PALETTES: Record<ThemePaletteId, PaletteTokens> = {
     textSecondary: '#734454',
     previewSwatches: ['#fff3f6', '#ffffff', '#f43f5e'],
   },
-  'cyber-noite': {
-    id: 'cyber-noite',
-    label: 'Cyber Noite',
-    description: 'Neon limpo em fundo grafite',
-    isDark: true,
-    pageBg: '#0d0d14',
-    surfaceBg: '#171724',
-    surfaceMutedBg: '#222236',
-    borderColor: 'rgba(192, 132, 252, 0.26)',
-    textPrimary: '#f8fafc',
-    textSecondary: '#c4c8db',
-    previewSwatches: ['#0d0d14', '#171724', '#ec4899'],
+  'ceu-algodao': {
+    id: 'ceu-algodao',
+    label: 'Céu Algodão',
+    description: 'Azul claro leve e arejado',
+    isDark: false,
+    pageBg: '#f0f7ff',
+    surfaceBg: '#ffffff',
+    surfaceMutedBg: '#e0efff',
+    borderColor: 'rgba(2, 132, 199, 0.16)',
+    textPrimary: '#0f2537',
+    textSecondary: '#476680',
+    previewSwatches: ['#f0f7ff', '#ffffff', '#0284c7'],
   },
   'papel-minimalista': {
     id: 'papel-minimalista',
@@ -150,6 +207,13 @@ export const ACCENTS: Record<AccentColorId, AccentTokens> = {
     softHex: 'rgba(139, 92, 246, 0.16)',
     contrastText: '#ffffff',
   },
+  lavender: {
+    id: 'lavender',
+    label: 'Lavanda',
+    hex: '#a855f7',
+    softHex: 'rgba(168, 85, 247, 0.16)',
+    contrastText: '#ffffff',
+  },
   rose: {
     id: 'rose',
     label: 'Rosa',
@@ -162,6 +226,13 @@ export const ACCENTS: Record<AccentColorId, AccentTokens> = {
     label: 'Coral',
     hex: '#fb7185',
     softHex: 'rgba(251, 113, 133, 0.18)',
+    contrastText: '#0f172a',
+  },
+  ruby: {
+    id: 'ruby',
+    label: 'Cereja',
+    hex: '#db2777',
+    softHex: 'rgba(219, 39, 119, 0.16)',
     contrastText: '#ffffff',
   },
   amber: {
@@ -171,19 +242,33 @@ export const ACCENTS: Record<AccentColorId, AccentTokens> = {
     softHex: 'rgba(217, 119, 6, 0.16)',
     contrastText: '#ffffff',
   },
+  gold: {
+    id: 'gold',
+    label: 'Dourado',
+    hex: '#eab308',
+    softHex: 'rgba(234, 179, 8, 0.18)',
+    contrastText: '#0f172a',
+  },
   emerald: {
     id: 'emerald',
     label: 'Esmeralda',
     hex: '#10b981',
     softHex: 'rgba(16, 185, 129, 0.16)',
-    contrastText: '#ffffff',
+    contrastText: '#0f172a',
+  },
+  mint: {
+    id: 'mint',
+    label: 'Menta',
+    hex: '#14b8a6',
+    softHex: 'rgba(20, 184, 166, 0.16)',
+    contrastText: '#0f172a',
   },
   cyan: {
     id: 'cyan',
     label: 'Ciano',
     hex: '#06b6d4',
     softHex: 'rgba(6, 182, 212, 0.16)',
-    contrastText: '#ffffff',
+    contrastText: '#0f172a',
   },
   slate: {
     id: 'slate',
@@ -198,6 +283,7 @@ export interface BannerPreset {
   id: BannerPresetId;
   label: string;
   buildBackground: (accentHex: string, isDark: boolean) => string;
+  backgroundSize?: string;
 }
 
 export const BANNERS: Record<BannerPresetId, BannerPreset> = {
@@ -205,7 +291,7 @@ export const BANNERS: Record<BannerPresetId, BannerPreset> = {
     id: 'constelacao',
     label: 'Constelação',
     buildBackground: (accentHex, isDark) =>
-      `radial-gradient(circle at 20% 25%, ${accentHex}55 0%, transparent 45%), radial-gradient(circle at 82% 70%, ${accentHex}38 0%, transparent 50%), linear-gradient(135deg, ${isDark ? '#0f172a' : '#e2e8f0'} 0%, ${isDark ? '#1e1b4b' : '#f8fafc'} 100%)`,
+      `radial-gradient(circle at 20% 25%, ${accentHex}66 0%, transparent 45%), radial-gradient(circle at 82% 70%, ${accentHex}44 0%, transparent 50%), linear-gradient(135deg, ${isDark ? '#0f172a' : '#e2e8f0'} 0%, ${isDark ? '#1e1b4b' : '#f8fafc'} 100%)`,
   },
   aurora: {
     id: 'aurora',
@@ -217,26 +303,163 @@ export const BANNERS: Record<BannerPresetId, BannerPreset> = {
     id: 'ondas',
     label: 'Ondas Suaves',
     buildBackground: (accentHex, isDark) =>
-      `repeating-linear-gradient(135deg, ${accentHex}14 0px, ${accentHex}14 14px, transparent 14px, transparent 28px), linear-gradient(135deg, ${isDark ? '#111827' : '#ffffff'} 0%, ${accentHex}33 100%)`,
+      `repeating-linear-gradient(135deg, ${accentHex}1a 0px, ${accentHex}1a 14px, transparent 14px, transparent 28px), linear-gradient(135deg, ${isDark ? '#111827' : '#ffffff'} 0%, ${accentHex}38 100%)`,
   },
   'grade-suave': {
     id: 'grade-suave',
     label: 'Grade Simétrica',
+    backgroundSize: '24px 24px, 24px 24px, auto',
     buildBackground: (accentHex, isDark) =>
-      `linear-gradient(${accentHex}1f 1px, transparent 1px), linear-gradient(90deg, ${accentHex}1f 1px, transparent 1px), linear-gradient(145deg, ${isDark ? '#111629' : '#f8fafc'} 0%, ${accentHex}29 100%)`,
+      `linear-gradient(${accentHex}26 1px, transparent 1px), linear-gradient(90deg, ${accentHex}26 1px, transparent 1px), linear-gradient(145deg, ${isDark ? '#111629' : '#f8fafc'} 0%, ${accentHex}2e 100%)`,
   },
   horizonte: {
     id: 'horizonte',
     label: 'Horizonte',
     buildBackground: (accentHex, isDark) =>
-      `linear-gradient(180deg, ${accentHex}4d 0%, ${isDark ? '#0f172a' : '#f1f5f9'} 100%)`,
+      `linear-gradient(180deg, ${accentHex}55 0%, ${isDark ? '#0f172a' : '#f1f5f9'} 100%)`,
+  },
+  nebulosa: {
+    id: 'nebulosa',
+    label: 'Nebulosa',
+    buildBackground: (accentHex, isDark) =>
+      `radial-gradient(circle at 75% 20%, #ec489944 0%, transparent 45%), radial-gradient(circle at 25% 80%, ${accentHex}77 0%, transparent 55%), linear-gradient(135deg, ${isDark ? '#140c24' : '#fdf4ff'} 0%, ${isDark ? '#0f172a' : '#eef2ff'} 100%)`,
+  },
+  mosaico: {
+    id: 'mosaico',
+    label: 'Mosaico',
+    backgroundSize: '28px 28px',
+    buildBackground: (accentHex, isDark) =>
+      `radial-gradient(${accentHex}38 2px, transparent 2px), linear-gradient(135deg, ${isDark ? '#111827' : '#f8fafc'} 0%, ${accentHex}28 100%)`,
+  },
+  'por-do-sol': {
+    id: 'por-do-sol',
+    label: 'Pôr do Sol',
+    buildBackground: (accentHex, isDark) =>
+      `linear-gradient(125deg, ${accentHex}70 0%, #f59e0b55 55%, ${isDark ? '#1e1b4b' : '#fff1f2'} 100%)`,
+  },
+};
+
+export interface BackgroundPatternPreset {
+  id: BackgroundPatternId;
+  label: string;
+  buildStyle: (accentHex: string, isDark: boolean) => {
+    backgroundImage?: string;
+    backgroundSize?: string;
+  };
+}
+
+export const BACKGROUND_PATTERNS: Record<BackgroundPatternId, BackgroundPatternPreset> = {
+  liso: {
+    id: 'liso',
+    label: 'Liso Limpo',
+    buildStyle: () => ({}),
+  },
+  pontilhado: {
+    id: 'pontilhado',
+    label: 'Pontilhado',
+    buildStyle: (accentHex, isDark) => ({
+      backgroundImage: `radial-gradient(${accentHex}${isDark ? '33' : '29'} 1.4px, transparent 1.4px)`,
+      backgroundSize: '22px 22px',
+    }),
+  },
+  grade: {
+    id: 'grade',
+    label: 'Caderno Grade',
+    buildStyle: (accentHex, isDark) => ({
+      backgroundImage: `linear-gradient(${accentHex}${isDark ? '1a' : '16'} 1px, transparent 1px), linear-gradient(90deg, ${accentHex}${isDark ? '1a' : '16'} 1px, transparent 1px)`,
+      backgroundSize: '28px 28px',
+    }),
+  },
+  estrelas: {
+    id: 'estrelas',
+    label: 'Poeira Estelar',
+    buildStyle: (accentHex, isDark) => ({
+      backgroundImage: `radial-gradient(${accentHex}${isDark ? '44' : '33'} 1.6px, transparent 1.6px), radial-gradient(${isDark ? '#ffffff29' : '#0f172a18'} 1px, transparent 1px)`,
+      backgroundSize: '36px 36px, 19px 19px',
+    }),
+  },
+  diagonal: {
+    id: 'diagonal',
+    label: 'Listras Suaves',
+    buildStyle: (accentHex, isDark) => ({
+      backgroundImage: `repeating-linear-gradient(135deg, ${accentHex}${isDark ? '12' : '0e'} 0px, ${accentHex}${isDark ? '12' : '0e'} 12px, transparent 12px, transparent 28px)`,
+    }),
+  },
+  'brilho-topo': {
+    id: 'brilho-topo',
+    label: 'Brilho Suave',
+    buildStyle: (accentHex, isDark) => ({
+      backgroundImage: `radial-gradient(ellipse 80% 45% at 50% 0%, ${accentHex}${isDark ? '38' : '24'} 0%, transparent 75%)`,
+    }),
+  },
+};
+
+export const FONT_STYLES: Record<
+  FontStyleId,
+  { id: FontStyleId; label: string; sample: string; fontFamily: string }
+> = {
+  jakarta: {
+    id: 'jakarta',
+    label: 'Moderna',
+    sample: 'Limpa e versátil',
+    fontFamily: 'var(--font-jakarta), ui-sans-serif, system-ui, sans-serif',
+  },
+  playfair: {
+    id: 'playfair',
+    label: 'Editorial',
+    sample: 'Clássica e chique',
+    fontFamily: 'var(--font-playfair), Georgia, serif',
+  },
+  space: {
+    id: 'space',
+    label: 'Geométrica',
+    sample: 'Moderna e tech',
+    fontFamily: 'var(--font-space), ui-sans-serif, sans-serif',
+  },
+  nunito: {
+    id: 'nunito',
+    label: 'Aconchegante',
+    sample: 'Leve e arredondada',
+    fontFamily: 'var(--font-nunito), ui-sans-serif, sans-serif',
+  },
+  mono: {
+    id: 'mono',
+    label: 'Retrô Mono',
+    sample: 'Estilo catálogo',
+    fontFamily: 'var(--font-mono), ui-monospace, monospace',
   },
 };
 
 export const CARD_STYLE_LABELS: Record<CardStyleId, { label: string; description: string }> = {
   vidro: { label: 'Vidro Fosco', description: 'Translucidez suave e borda fina' },
   solido: { label: 'Sólido Limpo', description: 'Fundo opaco com sombra discreta' },
-  contorno: { label: 'Contorno Nítido', description: 'Borda marcada e minimalista' },
+  contorno: { label: 'Contorno Nítido', description: 'Borda colorida marcada' },
+  elevado: { label: 'Flutuante Glow', description: 'Sombra colorida no destaque' },
+};
+
+export const CARD_RADIUS_META: Record<
+  CardRadiusId,
+  { label: string; className: string }
+> = {
+  reto: { label: 'Reto', className: 'rounded-xl' },
+  suave: { label: 'Suave', className: 'rounded-3xl' },
+  pilula: { label: 'Bem Redondo', className: 'rounded-[2rem]' },
+};
+
+export const GRID_DENSITY_META: Record<
+  GridDensityId,
+  { label: string; description: string; gridClass: string }
+> = {
+  confortavel: {
+    label: 'Vitrine Ampla (3/linha)',
+    description: 'Cards maiores no PC',
+    gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
+  },
+  compacto: {
+    label: 'Vitrine Compacta (4/linha)',
+    description: 'Mais itens visíveis de uma vez',
+    gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
+  },
 };
 
 export const PRIORITY_META: Record<
@@ -278,6 +501,78 @@ export const MONTH_NAMES_PT = [
   'Dezembro',
 ] as const;
 
+export function isValidHexColor(value: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test(value.trim());
+}
+
+/**
+ * Calcula a cor de texto (#ffffff ou #0f172a) com maior contraste sobre um fundo HEX.
+ */
+export function getContrastTextColor(hex: string): '#0f172a' | '#ffffff' {
+  if (!isValidHexColor(hex)) return '#ffffff';
+  const r = Number.parseInt(hex.slice(1, 3), 16) / 255;
+  const g = Number.parseInt(hex.slice(3, 5), 16) / 255;
+  const b = Number.parseInt(hex.slice(5, 7), 16) / 255;
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luminance > 0.62 ? '#0f172a' : '#ffffff';
+}
+
+export function hexToSoftRgba(hex: string, alpha = 0.16): string {
+  if (!isValidHexColor(hex)) return `rgba(99, 102, 241, ${alpha})`;
+  const r = Number.parseInt(hex.slice(1, 3), 16);
+  const g = Number.parseInt(hex.slice(3, 5), 16);
+  const b = Number.parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export function resolveThemeAccent(theme: Pick<MemberTheme, 'accent' | 'customAccentHex'>): {
+  hex: string;
+  softHex: string;
+  contrastText: string;
+} {
+  if (theme.customAccentHex && isValidHexColor(theme.customAccentHex)) {
+    const hex = theme.customAccentHex.trim().toLowerCase();
+    return {
+      hex,
+      softHex: hexToSoftRgba(hex, 0.18),
+      contrastText: getContrastTextColor(hex),
+    };
+  }
+  const preset = ACCENTS[theme.accent] ?? ACCENTS.indigo;
+  return {
+    hex: preset.hex,
+    softHex: preset.softHex,
+    contrastText: preset.contrastText,
+  };
+}
+
+export function normalizeMemberTheme(
+  raw: Partial<MemberTheme> | undefined,
+): Required<MemberTheme> {
+  return {
+    palette: raw?.palette && raw.palette in PALETTES ? raw.palette : 'noite-astral',
+    accent: raw?.accent && raw.accent in ACCENTS ? raw.accent : 'indigo',
+    customAccentHex:
+      raw?.customAccentHex && isValidHexColor(raw.customAccentHex)
+        ? raw.customAccentHex.trim().toLowerCase()
+        : '',
+    banner: raw?.banner && raw.banner in BANNERS ? raw.banner : 'constelacao',
+    bannerUrl: raw?.bannerUrl ?? '',
+    backgroundPattern:
+      raw?.backgroundPattern && raw.backgroundPattern in BACKGROUND_PATTERNS
+        ? raw.backgroundPattern
+        : 'liso',
+    font: raw?.font && raw.font in FONT_STYLES ? raw.font : 'jakarta',
+    cardStyle: raw?.cardStyle && raw.cardStyle in CARD_STYLE_LABELS ? raw.cardStyle : 'vidro',
+    cardRadius:
+      raw?.cardRadius && raw.cardRadius in CARD_RADIUS_META ? raw.cardRadius : 'suave',
+    gridDensity:
+      raw?.gridDensity && raw.gridDensity in GRID_DENSITY_META
+        ? raw.gridDensity
+        : 'confortavel',
+  };
+}
+
 /**
  * Calcula quantos dias faltam para o próximo aniversário (0 = é hoje).
  */
@@ -294,7 +589,6 @@ export function getDaysUntilBirthday(
   const currentYear = today.getFullYear();
 
   const resolveDateForYear = (year: number): Date => {
-    // Trata 29 de fevereiro em anos não bissextos apontando para 28/02
     const candidate = new Date(year, month - 1, day);
     if (candidate.getMonth() !== month - 1) {
       return new Date(year, month - 1, 28);

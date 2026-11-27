@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ACCENTS, PALETTES } from '@/lib/themes';
+import { PALETTES, resolveThemeAccent } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
 interface MemberAvatarProps {
@@ -18,8 +18,8 @@ export function MemberAvatar({
   ringColor,
 }: MemberAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const palette = PALETTES[member.theme.palette];
-  const accent = ACCENTS[member.theme.accent];
+  const palette = PALETTES[member.theme.palette] ?? PALETTES['noite-astral'];
+  const accent = resolveThemeAccent(member.theme);
 
   const showImage = Boolean(member.avatarUrl) && !imgFailed;
 

@@ -13,10 +13,10 @@ import {
   X,
 } from 'lucide-react';
 import {
-  ACCENTS,
   formatBirthdayShort,
   getDaysUntilBirthday,
   PALETTES,
+  resolveThemeAccent,
 } from '@/lib/themes';
 import type { MemberId, PublicAppState, PublicMember } from '@/lib/types';
 import { MemberAvatar } from './MemberAvatar';
@@ -144,7 +144,7 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
 
             {state.members.map((member) => {
               const isSelected = selectedView === member.id;
-              const accent = ACCENTS[member.theme.accent];
+              const accent = resolveThemeAccent(member.theme);
               const isMe = member.id === currentViewer.id;
               return (
                 <button
@@ -232,8 +232,11 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
               <button
                 type="button"
                 onClick={() => setSelectedView(currentViewer.id)}
-                className="shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:opacity-95 cursor-pointer"
-                style={{ backgroundColor: ACCENTS[currentViewer.theme.accent].hex }}
+                className="shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold shadow-lg transition hover:opacity-95 cursor-pointer"
+                style={{
+                  backgroundColor: resolveThemeAccent(currentViewer.theme).hex,
+                  color: resolveThemeAccent(currentViewer.theme).contrastText,
+                }}
               >
                 Ir para meu cantinho
                 <ArrowRight className="h-4 w-4" />
@@ -273,8 +276,8 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {state.members.map((member) => {
-                const palette = PALETTES[member.theme.palette];
-                const accent = ACCENTS[member.theme.accent];
+                const palette = PALETTES[member.theme.palette] ?? PALETTES['noite-astral'];
+                const accent = resolveThemeAccent(member.theme);
                 const memberItems = state.items.filter((i) => i.ownerId === member.id);
                 const activeCount = memberItems.filter((i) => !i.isArchived).length;
                 const archivedCount = memberItems.filter((i) => i.isArchived).length;
@@ -401,7 +404,7 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
 
           {state.members.map((member) => {
             const isSelected = selectedView === member.id;
-            const accent = ACCENTS[member.theme.accent];
+            const accent = resolveThemeAccent(member.theme);
             return (
               <button
                 key={member.id}

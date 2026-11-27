@@ -1,8 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type {
   AccentColorId,
+  BackgroundPatternId,
   BannerPresetId,
+  CardRadiusId,
   CardStyleId,
+  FontStyleId,
+  GridDensityId,
   ItemPriority,
   MemberId,
   MemberRecord,
@@ -21,21 +25,29 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const VALID_MEMBER_IDS = new Set<string>(['thiago', 'monique', 'amanda', 'lucas', 'rafael']);
 const VALID_PALETTES = new Set<string>([
   'noite-astral',
+  'oceano-calmo',
+  'cyber-noite',
+  'veludo-ameixa',
+  'floresta-noturna',
+  'cafe-expresso',
   'lavanda-sonho',
   'bosque-sereno',
   'terracota-solar',
-  'oceano-calmo',
   'rosa-quartzo',
-  'cyber-noite',
+  'ceu-algodao',
   'papel-minimalista',
 ]);
 const VALID_ACCENTS = new Set<string>([
   'indigo',
   'violet',
+  'lavender',
   'rose',
   'coral',
+  'ruby',
   'amber',
+  'gold',
   'emerald',
+  'mint',
   'cyan',
   'slate',
 ]);
@@ -45,8 +57,22 @@ const VALID_BANNERS = new Set<string>([
   'ondas',
   'grade-suave',
   'horizonte',
+  'nebulosa',
+  'mosaico',
+  'por-do-sol',
 ]);
-const VALID_CARD_STYLES = new Set<string>(['vidro', 'solido', 'contorno']);
+const VALID_CARD_STYLES = new Set<string>(['vidro', 'solido', 'contorno', 'elevado']);
+const VALID_BG_PATTERNS = new Set<string>([
+  'liso',
+  'pontilhado',
+  'grade',
+  'estrelas',
+  'diagonal',
+  'brilho-topo',
+]);
+const VALID_FONTS = new Set<string>(['jakarta', 'playfair', 'space', 'nunito', 'mono']);
+const VALID_CARD_RADII = new Set<string>(['reto', 'suave', 'pilula']);
+const VALID_GRID_DENSITIES = new Set<string>(['confortavel', 'compacto']);
 const VALID_PRIORITIES = new Set<string>(['sonho', 'quero_muito', 'lembrancinha']);
 
 export function isMemberId(value: unknown): value is MemberId {
@@ -104,6 +130,13 @@ export function sanitizeHttpUrl(value: unknown): string {
   return '';
 }
 
+function sanitizeCustomHex(value: unknown, fallback: string): string {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(trimmed) ? trimmed : '';
+}
+
 export function sanitizeTheme(
   input: Partial<MemberTheme> | undefined,
   fallback: MemberTheme,
@@ -118,6 +151,10 @@ export function sanitizeTheme(
       typeof input.accent === 'string' && VALID_ACCENTS.has(input.accent)
         ? (input.accent as AccentColorId)
         : fallback.accent,
+    customAccentHex: sanitizeCustomHex(
+      input.customAccentHex,
+      fallback.customAccentHex ?? '',
+    ),
     banner:
       typeof input.banner === 'string' && VALID_BANNERS.has(input.banner)
         ? (input.banner as BannerPresetId)
@@ -126,10 +163,28 @@ export function sanitizeTheme(
       input.bannerUrl !== undefined
         ? sanitizeHttpOrDataUrl(input.bannerUrl, 320_000)
         : fallback.bannerUrl,
+    backgroundPattern:
+      typeof input.backgroundPattern === 'string' &&
+      VALID_BG_PATTERNS.has(input.backgroundPattern)
+        ? (input.backgroundPattern as BackgroundPatternId)
+        : (fallback.backgroundPattern ?? 'liso'),
+    font:
+      typeof input.font === 'string' && VALID_FONTS.has(input.font)
+        ? (input.font as FontStyleId)
+        : (fallback.font ?? 'jakarta'),
     cardStyle:
       typeof input.cardStyle === 'string' && VALID_CARD_STYLES.has(input.cardStyle)
         ? (input.cardStyle as CardStyleId)
         : fallback.cardStyle,
+    cardRadius:
+      typeof input.cardRadius === 'string' && VALID_CARD_RADII.has(input.cardRadius)
+        ? (input.cardRadius as CardRadiusId)
+        : (fallback.cardRadius ?? 'suave'),
+    gridDensity:
+      typeof input.gridDensity === 'string' &&
+      VALID_GRID_DENSITIES.has(input.gridDensity)
+        ? (input.gridDensity as GridDensityId)
+        : (fallback.gridDensity ?? 'confortavel'),
   };
 }
 
