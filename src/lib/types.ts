@@ -46,6 +46,8 @@ export const ITEM_PRIORITIES = ['sonho', 'quero_muito', 'lembrancinha'] as const
 
 export type ItemPriority = (typeof ITEM_PRIORITIES)[number];
 
+export type PurchaseStatus = 'available' | 'reserved' | 'purchased';
+
 export interface MemberTheme {
   palette: ThemePaletteId;
   accent: AccentColorId;
@@ -99,6 +101,8 @@ export interface WishlistItemRecord {
   notes: string;
   createdAt: string;
   updatedAt: string;
+  purchaseStatus: PurchaseStatus;
+  secretNote: string;
   checkedBy: MemberId | null;
   checkedAt: string | null;
   revealedToOwner: boolean;
@@ -115,6 +119,8 @@ export interface PublicWishlistItem {
   notes: string;
   createdAt: string;
   updatedAt: string;
+  purchaseStatus: PurchaseStatus;
+  secretNote: string;
   isArchived: boolean;
   checkedBy: MemberId | null;
   checkedAt: string | null;

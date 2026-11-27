@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyItemAction,
+  createPinRateLimiter,
   hashPin,
   isValidPin,
   projectStateForViewer,
@@ -10,10 +11,16 @@ import {
   verifyPin,
 } from '../src/lib/domain.ts';
 import {
+  extractTitleFromUrlSlug,
   isGenericStorePlaceholder,
   isPrivateOrReservedIp,
 } from '../src/lib/link-preview-utils.ts';
-import { getDaysUntilBirthday } from '../src/lib/themes.ts';
+import {
+  formatPriceLabel,
+  getDaysUntilBirthday,
+  getStoreNameFromUrl,
+  parsePriceForSort,
+} from '../src/lib/themes.ts';
 import type { MemberRecord, SomniaDatabase, WishlistItemRecord } from '../src/lib/types.ts';
 
 function makeMember(id: MemberRecord['id'], name: string): MemberRecord {
@@ -53,6 +60,8 @@ function makeItem(overrides: Partial<WishlistItemRecord> = {}): WishlistItemReco
     notes: 'Switch marrom',
     createdAt: '2026-11-01T10:00:00.000Z',
     updatedAt: '2026-11-01T10:00:00.000Z',
+    purchaseStatus: 'available',
+    secretNote: '',
     checkedBy: null,
     checkedAt: null,
     revealedToOwner: false,
@@ -84,6 +93,7 @@ test('Modo Surpresa: amigos veem item marcado no arquivo, dono continua vendo na
   const thiagoView = projectStateForViewer(db, 'thiago', nowMs);
   assert.equal(thiagoView.items.length, 1);
   assert.equal(thiagoView.items[0].isArchived, false);
+  assert.equal(thiagoView.items[0].purchaseStatus, 'available');
   assert.equal(thiagoView.items[0].checkedBy, null);
   assert.equal(thiagoView.items[0].checkedAt, null);
 
@@ -91,8 +101,57 @@ test('Modo Surpresa: amigos veem item marcado no arquivo, dono continua vendo na
   const moniqueView = projectStateForViewer(db, 'monique', nowMs);
   assert.equal(moniqueView.items.length, 1);
   assert.equal(moniqueView.items[0].isArchived, true);
+  assert.equal(moniqueView.items[0].purchaseStatus, 'purchased');
   assert.equal(moniqueView.items[0].checkedBy, 'amanda');
   assert.equal(moniqueView.items[0].daysUntilCleanup, 53);
+});
+
+test('Reserva e recado secreto ficam visíveis só para os amigos e ocultos do dono até depois de entregue', () => {
+  const nowIso = '2026-11-27T12:00:00.000Z';
+  const nowMs = Date.parse(nowIso);
+
+  const reserveRes = applyItemAction(makeItem(), 'lucas', 'friend_reserve', nowIso);
+  assert.equal(reserveRes.ok, true);
+  if (!reserveRes.ok) return;
+
+  const noteRes = applyItemAction(
+    reserveRes.item,
+    'monique',
+    'friend_secret_note',
+    nowIso,
+    'Vou rachar metade com o Lucas!',
+  );
+  assert.equal(noteRes.ok, true);
+  if (!noteRes.ok) return;
+
+  const db: SomniaDatabase = {
+    members: [makeMember('thiago', 'Thiago'), makeMember('rafael', 'Rafael')],
+    items: [noteRes.item],
+  };
+
+  // Rafael (amigo) vê reserva na vitrine (não arquivada) + recado secreto
+  const friendView = projectStateForViewer(db, 'rafael', nowMs);
+  assert.equal(friendView.items[0].isArchived, false);
+  assert.equal(friendView.items[0].purchaseStatus, 'reserved');
+  assert.equal(friendView.items[0].checkedBy, 'lucas');
+  assert.equal(friendView.items[0].secretNote, 'Vou rachar metade com o Lucas!');
+
+  // Thiago (dono) não vê reserva nem recado secreto
+  const ownerView = projectStateForViewer(db, 'thiago', nowMs);
+  assert.equal(ownerView.items[0].purchaseStatus, 'available');
+  assert.equal(ownerView.items[0].secretNote, '');
+
+  // Mesmo se marcado como entregue ao dono, o recado secreto continua privado dos amigos
+  const ownerAfterReveal = projectStateForViewer(
+    {
+      ...db,
+      items: [{ ...noteRes.item, purchaseStatus: 'purchased', checkedAt: nowIso, revealedToOwner: true }],
+    },
+    'thiago',
+    nowMs,
+  );
+  assert.equal(ownerAfterReveal.items[0].isArchived, true);
+  assert.equal(ownerAfterReveal.items[0].secretNote, '');
 });
 
 test('Dono pode marcar item como "Já ganhei!" e vê-lo no arquivo', () => {
@@ -117,8 +176,18 @@ test('Limpeza automática de 60 dias remove apenas itens expirados', () => {
   const day59 = new Date(nowMs - (SIXTY_DAYS_MS - 24 * 60 * 60 * 1000)).toISOString();
   const day61 = new Date(nowMs - (SIXTY_DAYS_MS + 24 * 60 * 60 * 1000)).toISOString();
 
-  const recentItem = makeItem({ id: 'recent', checkedBy: 'lucas', checkedAt: day59 });
-  const expiredItem = makeItem({ id: 'expired', checkedBy: 'rafael', checkedAt: day61 });
+  const recentItem = makeItem({
+    id: 'recent',
+    purchaseStatus: 'purchased',
+    checkedBy: 'lucas',
+    checkedAt: day59,
+  });
+  const expiredItem = makeItem({
+    id: 'expired',
+    purchaseStatus: 'purchased',
+    checkedBy: 'rafael',
+    checkedAt: day61,
+  });
 
   const { activeOrRecent, removedCount } = purgeExpiredArchivedItems(
     [recentItem, expiredItem],
@@ -132,7 +201,7 @@ test('Limpeza automática de 60 dias remove apenas itens expirados', () => {
   );
 });
 
-test('Validação e verificação de PIN de 4 dígitos', () => {
+test('Validação e verificação de PIN de 4 dígitos + rate limiter contra chutes', () => {
   assert.equal(isValidPin('1234'), true);
   assert.equal(isValidPin('123'), false);
   assert.equal(isValidPin('12ab'), false);
@@ -141,6 +210,40 @@ test('Validação e verificação de PIN de 4 dígitos', () => {
   assert.equal(verifyPin('monique', '2580', hash), true);
   assert.equal(verifyPin('monique', '0000', hash), false);
   assert.equal(verifyPin('amanda', '2580', hash), false);
+
+  const limiter = createPinRateLimiter(5, 60_000);
+  const t0 = 1_000_000;
+  for (let i = 0; i < 4; i += 1) {
+    limiter.recordFailure('ip:monique', t0);
+    assert.equal(limiter.checkAllowed('ip:monique', t0 + 100).allowed, true);
+  }
+  limiter.recordFailure('ip:monique', t0 + 200);
+  const blocked = limiter.checkAllowed('ip:monique', t0 + 1000);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfterSeconds > 0);
+
+  limiter.reset('ip:monique');
+  assert.equal(limiter.checkAllowed('ip:monique', t0 + 1000).allowed, true);
+});
+
+test('Formatação de preço, ordenação e detecção de loja/slug funcionam corretamente', () => {
+  assert.equal(formatPriceLabel('200'), 'R$ 200');
+  assert.equal(formatPriceLabel('149.90'), 'R$ 149,90');
+  assert.equal(formatPriceLabel('R$ 89,90'), 'R$ 89,90');
+  assert.equal(formatPriceLabel('Até 100'), 'Até 100');
+
+  assert.equal(parsePriceForSort('R$ 200'), 200);
+  assert.equal(parsePriceForSort('R$ 1.249,90'), 1249.9);
+  assert.equal(parsePriceForSort(''), null);
+
+  assert.equal(getStoreNameFromUrl('https://www.amazon.com.br/dp/B09123'), 'Amazon');
+  assert.equal(getStoreNameFromUrl('https://produto.mercadolivre.com.br/MLB-123'), 'Mercado Livre');
+  assert.equal(
+    extractTitleFromUrlSlug(
+      'https://www.amazon.com.br/castelo-animado-diana-wynne-jones/dp/B09ABCDEFG',
+    ),
+    'Castelo Animado Diana Wynne Jones',
+  );
 });
 
 test('Cálculo de dias até o próximo aniversário trata hoje e virada de ano', () => {

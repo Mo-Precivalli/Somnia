@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Cake,
   Gift,
   LayoutGrid,
   LogOut,
+  RefreshCw,
   Smartphone,
   Sparkles,
   X,
@@ -32,16 +33,39 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
     initialState.viewerId ?? 'overview',
   );
   const [installHelpOpen, setInstallHelpOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const lastSyncRef = useRef<number>(Date.now());
 
   const refreshState = useCallback(async (switchToMember?: MemberId) => {
-    const response = await fetch('/api/state', { cache: 'no-store' });
-    if (!response.ok) return;
-    const nextState = (await response.json()) as PublicAppState;
-    setState(nextState);
-    if (switchToMember) {
-      setSelectedView(switchToMember);
+    setSyncing(true);
+    try {
+      const response = await fetch('/api/state', { cache: 'no-store' });
+      if (!response.ok) return;
+      const nextState = (await response.json()) as PublicAppState;
+      lastSyncRef.current = Date.now();
+      setState(nextState);
+      if (switchToMember) {
+        setSelectedView(switchToMember);
+      }
+    } finally {
+      setSyncing(false);
     }
   }, []);
+
+  // Sincroniza automaticamente quando o usuário volta para a aba ou reabre o app no celular
+  useEffect(() => {
+    const maybeSync = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSyncRef.current < 15_000) return;
+      void refreshState();
+    };
+    window.addEventListener('focus', maybeSync);
+    document.addEventListener('visibilitychange', maybeSync);
+    return () => {
+      window.removeEventListener('focus', maybeSync);
+      document.removeEventListener('visibilitychange', maybeSync);
+    };
+  }, [refreshState]);
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -82,7 +106,7 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
 
   return (
     <div className="min-h-screen bg-[#0b1020] text-slate-100">
-      {/* Barra de navegação fixa e simétrica */}
+      {/* Barra superior responsiva */}
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0b1020]/90 backdrop-blur-md">
         <div className="mx-auto max-w-6xl px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 shrink-0">
@@ -100,9 +124,10 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
             </button>
           </div>
 
+          {/* Navegação no desktop/tablet */}
           <nav
             aria-label="Cantinhos do grupo"
-            className="flex items-center gap-1 overflow-x-auto no-scrollbar py-1"
+            className="hidden md:flex items-center gap-1 py-1"
           >
             <button
               type="button"
@@ -114,7 +139,7 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Grupo</span>
+              <span>Grupo</span>
             </button>
 
             {state.members.map((member) => {
@@ -146,6 +171,16 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => void refreshState()}
+              disabled={syncing}
+              title="Atualizar novidades do grupo"
+              className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-2 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setInstallHelpOpen(true)}
               title="Como colocar no celular"
               className="rounded-xl border border-slate-700/80 bg-slate-900/70 p-2 text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer"
@@ -160,7 +195,7 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Trocar ({currentViewer.name})</span>
+              <span className="hidden sm:inline">Trocar ({currentViewer.name})</span>
             </button>
           </div>
         </div>
@@ -176,7 +211,7 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
           onRefresh={() => refreshState()}
         />
       ) : (
-        <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6">
+        <main className="mx-auto max-w-6xl px-4 py-7 pb-24 md:pb-10 sm:px-6">
           <section className="rounded-3xl border border-slate-800 bg-gradient-to-br from-[#141b33] via-[#10162b] to-[#0d1222] p-6 sm:p-8 shadow-xl">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
@@ -189,7 +224,8 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
                 </h1>
                 <p className="mt-1.5 text-sm text-slate-300 max-w-2xl">
                   Entre no seu cantinho para organizar desejos e personalizar seu tema, ou
-                  visite os amigos para garantir presentes sem estragar a surpresa.
+                  visite os amigos para reservar, combinar vaquinhas e garantir presentes sem
+                  estragar a surpresa.
                 </p>
               </div>
 
@@ -343,6 +379,48 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
           </footer>
         </main>
       )}
+
+      {/* Barra inferior fixa exclusiva para celular */}
+      <nav
+        aria-label="Navegação rápida no celular"
+        className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-slate-800/90 bg-[#0b1020]/95 backdrop-blur-md px-1.5 py-1.5"
+      >
+        <div className="grid grid-cols-6 gap-1">
+          <button
+            type="button"
+            onClick={() => setSelectedView('overview')}
+            className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition cursor-pointer ${
+              selectedView === 'overview'
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4 mb-0.5" />
+            <span>Grupo</span>
+          </button>
+
+          {state.members.map((member) => {
+            const isSelected = selectedView === member.id;
+            const accent = ACCENTS[member.theme.accent];
+            return (
+              <button
+                key={member.id}
+                type="button"
+                onClick={() => setSelectedView(member.id)}
+                className="flex flex-col items-center justify-center rounded-xl py-1.5 text-[10px] font-bold transition cursor-pointer"
+                style={
+                  isSelected
+                    ? { backgroundColor: accent.hex, color: accent.contrastText }
+                    : { color: '#cbd5e1' }
+                }
+              >
+                <span className="text-sm leading-none mb-0.5">{member.avatarEmoji}</span>
+                <span className="truncate max-w-[52px]">{member.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {installHelpOpen && (
         <div

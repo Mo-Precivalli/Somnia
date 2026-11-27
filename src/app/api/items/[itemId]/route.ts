@@ -10,10 +10,13 @@ import {
 } from '@/lib/domain';
 import { getCurrentViewerId } from '@/lib/session';
 import { deleteItem, getItemById, saveItem } from '@/lib/store';
+import { formatPriceLabel } from '@/lib/themes';
 
 const VALID_ACTIONS = new Set<ItemAction>([
+  'friend_reserve',
   'friend_check',
   'friend_uncheck',
+  'friend_secret_note',
   'friend_reveal',
   'owner_received',
 ]);
@@ -36,6 +39,7 @@ export async function PATCH(
 
     const body = (await request.json()) as {
       action?: unknown;
+      secretNote?: unknown;
       title?: unknown;
       url?: unknown;
       imageUrl?: unknown;
@@ -45,7 +49,15 @@ export async function PATCH(
     };
 
     if (typeof body.action === 'string' && VALID_ACTIONS.has(body.action as ItemAction)) {
-      const result = applyItemAction(existing, viewerId, body.action as ItemAction);
+      const secretNoteArg =
+        typeof body.secretNote === 'string' ? body.secretNote : undefined;
+      const result = applyItemAction(
+        existing,
+        viewerId,
+        body.action as ItemAction,
+        new Date().toISOString(),
+        secretNoteArg,
+      );
       if (!result.ok) {
         return NextResponse.json({ error: result.error }, { status: result.status });
       }
@@ -77,7 +89,7 @@ export async function PATCH(
           : existing.imageUrl,
       priceLabel:
         body.priceLabel !== undefined
-          ? sanitizeText(body.priceLabel, 28)
+          ? formatPriceLabel(sanitizeText(body.priceLabel, 28))
           : existing.priceLabel,
       priority:
         body.priority !== undefined ? sanitizePriority(body.priority) : existing.priority,

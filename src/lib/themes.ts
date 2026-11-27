@@ -317,3 +317,71 @@ export function formatBirthdayShort(day: number | null, month: number | null): s
   const mm = String(month).padStart(2, '0');
   return `${dd}/${mm}`;
 }
+
+/**
+ * Formata automaticamente preços numéricos soltos (ex.: "200" -> "R$ 200", "149.90" -> "R$ 149,90"),
+ * mantendo textos descritivos (ex.: "Até R$ 100") intactos.
+ */
+export function formatPriceLabel(raw: string): string {
+  const trimmed = raw.trim().slice(0, 28);
+  if (!trimmed) return '';
+  if (/^\d{1,6}([.,]\d{1,2})?$/.test(trimmed)) {
+    return `R$ ${trimmed.replace('.', ',')}`;
+  }
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(trimmed)) {
+    return `R$ ${trimmed}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Converte uma etiqueta de preço em número para ordenação na vitrine.
+ */
+export function parsePriceForSort(priceLabel: string): number | null {
+  if (!priceLabel) return null;
+  const match = priceLabel.match(/(\d[\d.,]*)/);
+  if (!match) return null;
+  let numeric = match[1];
+  if (numeric.includes(',') && numeric.includes('.')) {
+    numeric = numeric.replace(/\./g, '').replace(',', '.');
+  } else if (numeric.includes(',')) {
+    numeric = numeric.replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(numeric)) {
+    numeric = numeric.replace(/\./g, '');
+  }
+  const value = Number.parseFloat(numeric);
+  return Number.isFinite(value) ? value : null;
+}
+
+const KNOWN_STORES: Array<{ match: string; label: string }> = [
+  { match: 'amazon.', label: 'Amazon' },
+  { match: 'mercadolivre.', label: 'Mercado Livre' },
+  { match: 'mercadolibre.', label: 'Mercado Livre' },
+  { match: 'shopee.', label: 'Shopee' },
+  { match: 'magazineluiza.', label: 'Magalu' },
+  { match: 'magalu.', label: 'Magalu' },
+  { match: 'kabum.', label: 'KaBuM!' },
+  { match: 'aliexpress.', label: 'AliExpress' },
+  { match: 'shein.', label: 'Shein' },
+  { match: 'americanas.', label: 'Americanas' },
+  { match: 'netshoes.', label: 'Netshoes' },
+  { match: 'steampowered.', label: 'Steam' },
+  { match: 'nike.', label: 'Nike' },
+  { match: 'adidas.', label: 'Adidas' },
+  { match: 'sephora.', label: 'Sephora' },
+  { match: 'zara.', label: 'Zara' },
+];
+
+export function getStoreNameFromUrl(rawUrl: string): string {
+  if (!rawUrl) return 'loja';
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '');
+    const found = KNOWN_STORES.find((store) => host.includes(store.match));
+    if (found) return found.label;
+    const firstPart = host.split('.')[0];
+    if (!firstPart) return 'loja';
+    return firstPart.charAt(0).toUpperCase() + firstPart.slice(1);
+  } catch {
+    return 'loja';
+  }
+}

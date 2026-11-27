@@ -9,6 +9,7 @@ import {
 } from '@/lib/domain';
 import { getCurrentViewerId } from '@/lib/session';
 import { createItem } from '@/lib/store';
+import { formatPriceLabel } from '@/lib/themes';
 
 export async function POST(request: Request) {
   try {
@@ -44,11 +45,13 @@ export async function POST(request: Request) {
       title,
       url: sanitizeHttpUrl(body.url),
       imageUrl: sanitizeHttpOrDataUrl(body.imageUrl, 320_000),
-      priceLabel: sanitizeText(body.priceLabel, 28),
+      priceLabel: formatPriceLabel(sanitizeText(body.priceLabel, 28)),
       priority: sanitizePriority(body.priority),
       notes: sanitizeText(body.notes, 220),
       createdAt: nowIso,
       updatedAt: nowIso,
+      purchaseStatus: 'available',
+      secretNote: '',
       checkedBy: null,
       checkedAt: null,
       revealedToOwner: false,

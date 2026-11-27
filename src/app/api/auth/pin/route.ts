@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
-import { hashPin, isMemberId, isValidPin, verifyPin } from '@/lib/domain';
+import {
+  createPinRateLimiter,
+  hashPin,
+  isMemberId,
+  isValidPin,
+  verifyPin,
+} from '@/lib/domain';
 import {
   createSessionToken,
   getCurrentViewerId,
@@ -7,6 +13,14 @@ import {
   SESSION_MAX_AGE_SECONDS,
 } from '@/lib/session';
 import { getMemberById, saveMember } from '@/lib/store';
+
+const pinRateLimiter = createPinRateLimiter(5, 120_000);
+
+function getClientKey(request: Request, memberId: string): string {
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const ip = forwarded || request.headers.get('x-real-ip') || 'local';
+  return `${ip}:${memberId}`;
+}
 
 export async function POST(request: Request) {
   try {
@@ -27,6 +41,17 @@ export async function POST(request: Request) {
       );
     }
 
+    const rateKey = getClientKey(request, body.memberId);
+    const rateStatus = pinRateLimiter.checkAllowed(rateKey);
+    if (!rateStatus.allowed) {
+      return NextResponse.json(
+        {
+          error: `Muitas tentativas incorretas. Aguarde ${rateStatus.retryAfterSeconds}s e tente de novo.`,
+        },
+        { status: 429 },
+      );
+    }
+
     const member = await getMemberById(body.memberId);
     if (!member) {
       return NextResponse.json({ error: 'Perfil não encontrado.' }, { status: 404 });
@@ -35,7 +60,6 @@ export async function POST(request: Request) {
     const nowIso = new Date().toISOString();
 
     if (!member.pinHash) {
-      // Primeiro acesso: define o PIN inicial do integrante
       await saveMember({
         ...member,
         pinHash: hashPin(member.id, body.pin),
@@ -44,6 +68,7 @@ export async function POST(request: Request) {
     } else {
       const matches = verifyPin(member.id, body.pin, member.pinHash);
       if (!matches) {
+        pinRateLimiter.recordFailure(rateKey);
         return NextResponse.json({ error: 'PIN incorreto. Tente novamente.' }, { status: 401 });
       }
 
@@ -68,6 +93,8 @@ export async function POST(request: Request) {
         });
       }
     }
+
+    pinRateLimiter.reset(rateKey);
 
     const response = NextResponse.json({ ok: true, memberId: member.id });
     response.cookies.set(SESSION_COOKIE_NAME, createSessionToken(member.id), {

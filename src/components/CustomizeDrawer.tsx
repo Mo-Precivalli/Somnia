@@ -2,7 +2,7 @@
 
 import { useState, type ChangeEvent } from 'react';
 import { ImagePlus, Palette, Sparkles, X } from 'lucide-react';
-import { compressImageFile } from '@/lib/image-client';
+import { uploadCompressedImage } from '@/lib/image-client';
 import { ACCENTS, BANNERS, CARD_STYLE_LABELS, PALETTES } from '@/lib/themes';
 import {
   ACCENT_COLOR_IDS,
@@ -38,8 +38,8 @@ export function CustomizeDrawer({
     if (!file) return;
     setError('');
     try {
-      const compressed = await compressImageFile(file, 1080, 0.78);
-      onDraftChange({ ...draftTheme, bannerUrl: compressed });
+      const { url } = await uploadCompressedImage(file, 1080, 0.78);
+      onDraftChange({ ...draftTheme, bannerUrl: url });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao processar capa.');
     }

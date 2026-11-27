@@ -1,13 +1,13 @@
 /**
- * Redimensiona e comprime imagens selecionadas no celular/PC antes de salvar,
- * mantendo o banco leve tanto no Supabase quanto no arquivo local.
+ * Redimensiona e comprime imagens selecionadas ou coladas (Ctrl+V) antes de enviar,
+ * mantendo o banco e a rede leves tanto no Supabase Storage quanto no modo local.
  */
 export async function compressImageFile(
-  file: File,
+  file: Blob,
   maxDimension = 720,
   quality = 0.8,
 ): Promise<string> {
-  if (!file.type.startsWith('image/')) {
+  if (file.type && !file.type.startsWith('image/')) {
     throw new Error('Selecione um arquivo de imagem válido.');
   }
 
@@ -40,4 +40,39 @@ export async function compressImageFile(
 
   ctx.drawImage(img, 0, 0, width, height);
   return canvas.toDataURL('image/jpeg', quality);
+}
+
+/**
+ * Comprime a imagem no navegador e tenta enviá-la ao Supabase Storage (/api/upload).
+ * Se o ambiente estiver no modo local ou o bucket ainda não existir, retorna o data URL comprimido.
+ */
+export async function uploadCompressedImage(
+  file: Blob,
+  maxDimension = 720,
+  quality = 0.8,
+): Promise<{ url: string; storedInCloud: boolean }> {
+  const compressedDataUrl = await compressImageFile(file, maxDimension, quality);
+
+  try {
+    const blobResponse = await fetch(compressedDataUrl);
+    const compressedBlob = await blobResponse.blob();
+    const formData = new FormData();
+    formData.append('file', compressedBlob, 'somnia-image.jpg');
+
+    const uploadResponse = await fetch('/api/upload', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (uploadResponse.ok) {
+      const data = (await uploadResponse.json()) as { url?: string | null };
+      if (data.url) {
+        return { url: data.url, storedInCloud: true };
+      }
+    }
+  } catch {
+    // Fallback silencioso para data URL comprimido
+  }
+
+  return { url: compressedDataUrl, storedInCloud: false };
 }

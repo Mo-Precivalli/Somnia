@@ -1,14 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Archive,
+  BookmarkCheck,
   Cake,
   Check,
   CheckCircle2,
   ExternalLink,
   Eye,
   Gift,
+  Lock,
+  MessageSquareHeart,
   Palette,
   Pencil,
   Plus,
@@ -17,20 +20,26 @@ import {
   Sparkles,
   Trash2,
   UserRound,
+  X,
+  ZoomIn,
 } from 'lucide-react';
 import {
   ACCENTS,
   BANNERS,
   formatBirthdayShort,
   getDaysUntilBirthday,
+  getStoreNameFromUrl,
   PALETTES,
+  parsePriceForSort,
   PRIORITY_META,
 } from '@/lib/themes';
-import type {
-  MemberId,
-  MemberTheme,
-  PublicMember,
-  PublicWishlistItem,
+import {
+  ITEM_PRIORITIES,
+  type ItemPriority,
+  type MemberId,
+  type MemberTheme,
+  type PublicMember,
+  type PublicWishlistItem,
 } from '@/lib/types';
 import { CustomizeDrawer } from './CustomizeDrawer';
 import { ItemModal } from './ItemModal';
@@ -45,7 +54,23 @@ interface MemberSpaceProps {
   onRefresh: () => Promise<void>;
 }
 
-function ItemCardImage({ title, imageUrl }: { title: string; imageUrl: string }) {
+type SortMode = 'recentes' | 'prioridade' | 'menor_preco' | 'maior_preco';
+
+const PRIORITY_RANK: Record<ItemPriority, number> = {
+  sonho: 0,
+  quero_muito: 1,
+  lembrancinha: 2,
+};
+
+function ItemCardImage({
+  title,
+  imageUrl,
+  onZoom,
+}: {
+  title: string;
+  imageUrl: string;
+  onZoom: () => void;
+}) {
   const [failed, setFailed] = useState(false);
 
   if (!imageUrl || failed) {
@@ -58,14 +83,22 @@ function ItemCardImage({ title, imageUrl }: { title: string; imageUrl: string })
   }
 
   return (
-    <div className="aspect-[4/3] w-full overflow-hidden flex items-center justify-center bg-white/95 px-4 pb-3 pt-11">
+    <button
+      type="button"
+      onClick={onZoom}
+      title="Clique para ampliar a foto"
+      className="relative aspect-[4/3] w-full overflow-hidden flex items-center justify-center bg-white/95 px-4 pb-3 pt-11 cursor-zoom-in"
+    >
       <img
         src={imageUrl}
         alt={title}
         className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         onError={() => setFailed(true)}
       />
-    </div>
+      <span className="absolute right-2.5 bottom-2.5 rounded-full bg-slate-900/65 p-1.5 text-white opacity-0 transition-opacity group-hover:opacity-100">
+        <ZoomIn className="h-3.5 w-3.5" />
+      </span>
+    </button>
   );
 }
 
@@ -78,10 +111,17 @@ export function MemberSpace({
 }: MemberSpaceProps) {
   const isOwner = viewerId === owner.id;
   const [activeTab, setActiveTab] = useState<'vitrine' | 'arquivo'>('vitrine');
+  const [priorityFilter, setPriorityFilter] = useState<'todas' | ItemPriority>('todas');
+  const [sortMode, setSortMode] = useState<SortMode>('recentes');
+
   const [editingItem, setEditingItem] = useState<PublicWishlistItem | null>(null);
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [infoModalOpen, setInfoModalOpen] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [zoomedItem, setZoomedItem] = useState<PublicWishlistItem | null>(null);
+  const [secretModalItem, setSecretModalItem] = useState<PublicWishlistItem | null>(null);
+  const [secretDraft, setSecretDraft] = useState('');
+
   const [draftTheme, setDraftTheme] = useState<MemberTheme>(owner.theme);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string>('');
@@ -111,7 +151,37 @@ export function MemberSpace({
     [ownerItems],
   );
 
-  const displayedItems = activeTab === 'vitrine' ? vitrineItems : archivedItems;
+  const displayedItems = useMemo(() => {
+    const base = activeTab === 'vitrine' ? vitrineItems : archivedItems;
+    const filtered =
+      activeTab === 'vitrine' && priorityFilter !== 'todas'
+        ? base.filter((item) => item.priority === priorityFilter)
+        : base;
+
+    const sorted = [...filtered];
+    if (sortMode === 'prioridade') {
+      sorted.sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
+    } else if (sortMode === 'menor_preco') {
+      sorted.sort((a, b) => {
+        const pa = parsePriceForSort(a.priceLabel);
+        const pb = parsePriceForSort(b.priceLabel);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pa - pb;
+      });
+    } else if (sortMode === 'maior_preco') {
+      sorted.sort((a, b) => {
+        const pa = parsePriceForSort(a.priceLabel);
+        const pb = parsePriceForSort(b.priceLabel);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pb - pa;
+      });
+    }
+    return sorted;
+  }, [activeTab, archivedItems, priorityFilter, sortMode, vitrineItems]);
 
   const birthdayShort = formatBirthdayShort(owner.birthdayDay, owner.birthdayMonth);
   const daysUntilBirthday = getDaysUntilBirthday(owner.birthdayDay, owner.birthdayMonth);
@@ -146,26 +216,45 @@ export function MemberSpace({
 
   const runItemAction = async (
     itemId: string,
-    action: 'friend_check' | 'friend_uncheck' | 'friend_reveal' | 'owner_received',
-  ) => {
+    action:
+      | 'friend_reserve'
+      | 'friend_check'
+      | 'friend_uncheck'
+      | 'friend_secret_note'
+      | 'friend_reveal'
+      | 'owner_received',
+    secretNote?: string,
+  ): Promise<boolean> => {
     setBusyItemId(itemId);
     setFeedback('');
     try {
       const response = await fetch(`/api/items/${itemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action, secretNote }),
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
         setFeedback(data.error || 'Não foi possível concluir a ação.');
-        return;
+        return false;
       }
       await onRefresh();
+      return true;
     } catch {
       setFeedback('Erro de conexão ao atualizar item.');
+      return false;
     } finally {
       setBusyItemId(null);
+    }
+  };
+
+  const handleSaveSecretNote = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!secretModalItem) return;
+    const ok = await runItemAction(secretModalItem.id, 'friend_secret_note', secretDraft);
+    if (ok) {
+      setSecretModalItem(null);
+      setSecretDraft('');
     }
   };
 
@@ -190,15 +279,12 @@ export function MemberSpace({
 
   return (
     <div
-      className="min-h-[calc(100vh-64px)] transition-colors duration-300 pb-14"
+      className="min-h-[calc(100vh-64px)] transition-colors duration-300 pb-24 md:pb-14"
       style={{ backgroundColor: palette.pageBg, color: palette.textPrimary }}
     >
       <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
         {/* Cabeçalho simétrico do cantinho */}
-        <section
-          className="overflow-hidden rounded-3xl"
-          style={cardSurfaceStyle()}
-        >
+        <section className="overflow-hidden rounded-3xl" style={cardSurfaceStyle()}>
           <div
             className="h-32 sm:h-44 w-full relative bg-cover bg-center"
             style={
@@ -399,10 +485,83 @@ export function MemberSpace({
 
           <p className="text-xs" style={{ color: palette.textSecondary }}>
             {isOwner
-              ? 'Modo Surpresa ativo: você não vê quando um amigo marca algo para te presentear.'
-              : `Modo Surpresa: o que você der "Check" vai para o arquivo de 60 dias sem ${owner.name} saber.`}
+              ? 'Modo Surpresa ativo: você não vê reservas, recados nem compras dos seus amigos.'
+              : `Modo Surpresa: reservas, recados e checks ficam invisíveis para ${owner.name}.`}
           </p>
         </div>
+
+        {/* Filtros e ordenação na Vitrine */}
+        {activeTab === 'vitrine' && vitrineItems.length > 0 && (
+          <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPriorityFilter('todas')}
+                className="rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+                style={
+                  priorityFilter === 'todas'
+                    ? {
+                        backgroundColor: accent.softHex,
+                        color: accent.hex,
+                        border: `1px solid ${accent.hex}66`,
+                      }
+                    : {
+                        backgroundColor: palette.surfaceMutedBg,
+                        color: palette.textSecondary,
+                        border: `1px solid ${palette.borderColor}`,
+                      }
+                }
+              >
+                Todos ({vitrineItems.length})
+              </button>
+              {ITEM_PRIORITIES.map((prio) => {
+                const count = vitrineItems.filter((i) => i.priority === prio).length;
+                if (count === 0) return null;
+                const active = priorityFilter === prio;
+                return (
+                  <button
+                    key={prio}
+                    type="button"
+                    onClick={() => setPriorityFilter(prio)}
+                    className="rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: accent.softHex,
+                            color: accent.hex,
+                            border: `1px solid ${accent.hex}66`,
+                          }
+                        : {
+                            backgroundColor: palette.surfaceMutedBg,
+                            color: palette.textSecondary,
+                            border: `1px solid ${palette.borderColor}`,
+                          }
+                    }
+                  >
+                    {PRIORITY_META[prio].emoji} {PRIORITY_META[prio].label} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
+            <select
+              aria-label="Ordenar itens"
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              className="self-start sm:self-auto rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none cursor-pointer"
+              style={{
+                backgroundColor: palette.surfaceMutedBg,
+                color: palette.textPrimary,
+                border: `1px solid ${palette.borderColor}`,
+              }}
+            >
+              <option value="recentes">Ordenar: Mais recentes</option>
+              <option value="prioridade">Ordenar: Prioridade</option>
+              <option value="menor_preco">Ordenar: Menor preço</option>
+              <option value="maior_preco">Ordenar: Maior preço</option>
+            </select>
+          </div>
+        )}
 
         {feedback && (
           <div className="mt-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-300">
@@ -412,26 +571,27 @@ export function MemberSpace({
 
         {/* Grade simétrica de itens */}
         {displayedItems.length === 0 ? (
-          <div
-            className="mt-6 rounded-3xl p-10 text-center"
-            style={cardSurfaceStyle()}
-          >
+          <div className="mt-6 rounded-3xl p-10 text-center" style={cardSurfaceStyle()}>
             <Gift className="h-10 w-10 mx-auto opacity-50" style={{ color: accent.hex }} />
             <h3 className="mt-3 text-base font-bold">
               {activeTab === 'vitrine'
-                ? isOwner
-                  ? 'Sua vitrine ainda está vazia'
-                  : `${owner.name} ainda não adicionou itens disponíveis`
+                ? priorityFilter !== 'todas'
+                  ? 'Nenhum item nessa categoria'
+                  : isOwner
+                    ? 'Sua vitrine ainda está vazia'
+                    : `${owner.name} ainda não adicionou itens disponíveis`
                 : 'Nenhum item esfriando no arquivo'}
             </h3>
             <p className="mt-1 text-xs max-w-md mx-auto" style={{ color: palette.textSecondary }}>
               {activeTab === 'vitrine'
-                ? isOwner
-                  ? 'Adicione links de lojas, fotos e observações para seus amigos acertarem em cheio no próximo presente.'
-                  : 'Quando novos desejos forem cadastrados, eles aparecerão aqui em ordem.'
+                ? priorityFilter !== 'todas'
+                  ? 'Limpe o filtro para ver todos os itens da vitrine.'
+                  : isOwner
+                    ? 'Adicione links de lojas, fotos e observações para seus amigos acertarem em cheio no próximo presente.'
+                    : 'Quando novos desejos forem cadastrados, eles aparecerão aqui em ordem.'
                 : 'Itens marcados como comprados ficam arquivados aqui por 60 dias antes da limpeza automática.'}
             </p>
-            {isOwner && activeTab === 'vitrine' && (
+            {isOwner && activeTab === 'vitrine' && priorityFilter === 'todas' && (
               <button
                 type="button"
                 onClick={() => {
@@ -454,6 +614,7 @@ export function MemberSpace({
                 ? memberNameById.get(item.checkedBy) ?? item.checkedBy
                 : null;
               const isBusy = busyItemId === item.id;
+              const storeName = getStoreNameFromUrl(item.url);
 
               return (
                 <article
@@ -462,7 +623,11 @@ export function MemberSpace({
                   style={cardSurfaceStyle()}
                 >
                   <div className="relative">
-                    <ItemCardImage title={item.title} imageUrl={item.imageUrl} />
+                    <ItemCardImage
+                      title={item.title}
+                      imageUrl={item.imageUrl}
+                      onZoom={() => setZoomedItem(item)}
+                    />
                     <span
                       className="absolute left-3 top-3 rounded-full border border-slate-900/10 px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur-md"
                       style={{
@@ -501,6 +666,22 @@ export function MemberSpace({
                       {item.notes || 'Sem observações adicionais.'}
                     </p>
 
+                    {!isOwner && item.purchaseStatus === 'reserved' && (
+                      <div
+                        className="mt-3 rounded-2xl px-3 py-2 text-[11px] font-semibold flex items-center justify-between gap-2"
+                        style={{
+                          backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                          border: '1px solid rgba(245, 158, 11, 0.35)',
+                          color: palette.isDark ? '#fcd34d' : '#92400e',
+                        }}
+                      >
+                        <span className="truncate">
+                          ⏳ Reservado por {buyerName}
+                        </span>
+                        <span className="shrink-0 opacity-85">Ainda na vitrine</span>
+                      </div>
+                    )}
+
                     {item.isArchived && (
                       <div
                         className="mt-3 rounded-2xl px-3 py-2 text-[11px] font-semibold flex items-center justify-between gap-2"
@@ -522,6 +703,22 @@ export function MemberSpace({
                       </div>
                     )}
 
+                    {!isOwner && item.secretNote && (
+                      <div
+                        className="mt-2.5 rounded-2xl px-3 py-2 text-[11px] leading-relaxed"
+                        style={{
+                          backgroundColor: accent.softHex,
+                          border: `1px solid ${accent.hex}44`,
+                        }}
+                      >
+                        <span className="font-bold flex items-center gap-1 mb-0.5" style={{ color: accent.hex }}>
+                          <Lock className="h-3 w-3" />
+                          Recado secreto dos amigos:
+                        </span>
+                        <span style={{ color: palette.textPrimary }}>{item.secretNote}</span>
+                      </div>
+                    )}
+
                     <div
                       className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2 border-t mt-4"
                       style={{ borderColor: palette.borderColor }}
@@ -534,7 +731,7 @@ export function MemberSpace({
                           className="inline-flex items-center gap-1 text-xs font-bold hover:underline"
                           style={{ color: accent.hex }}
                         >
-                          Ver na loja
+                          Ver na {storeName}
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       ) : (
@@ -588,46 +785,116 @@ export function MemberSpace({
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                      ) : !item.isArchived ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => runItemAction(item.id, 'friend_check')}
-                          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                          style={{
-                            backgroundColor: accent.hex,
-                            color: accent.contrastText,
-                          }}
-                        >
-                          <Check className="h-3.5 w-3.5" />
-                          Dar Check (Comprei)
-                        </button>
                       ) : (
-                        <div className="flex items-center gap-1.5">
-                          {!item.revealedToOwner && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => runItemAction(item.id, 'friend_reveal')}
-                              title="Marcar que o presente já foi entregue ao dono"
-                              className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
-                              style={{ backgroundColor: palette.surfaceMutedBg }}
-                            >
-                              <Eye className="h-3.5 w-3.5" />
-                              Já entregue
-                            </button>
-                          )}
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             disabled={isBusy}
-                            onClick={() => runItemAction(item.id, 'friend_uncheck')}
-                            title="Desfazer check e voltar à vitrine"
-                            className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
-                            style={{ backgroundColor: palette.surfaceMutedBg }}
+                            onClick={() => {
+                              setSecretModalItem(item);
+                              setSecretDraft(item.secretNote);
+                            }}
+                            title="Recado secreto entre os amigos (ex: combinar vaquinha)"
+                            className="rounded-xl p-2 transition cursor-pointer"
+                            style={{
+                              backgroundColor: item.secretNote
+                                ? accent.softHex
+                                : palette.surfaceMutedBg,
+                              color: item.secretNote ? accent.hex : palette.textPrimary,
+                            }}
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                            Desfazer
+                            <MessageSquareHeart className="h-3.5 w-3.5" />
                           </button>
+
+                          {item.purchaseStatus === 'available' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => runItemAction(item.id, 'friend_reserve')}
+                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                style={{
+                                  backgroundColor: palette.surfaceMutedBg,
+                                  color: palette.textPrimary,
+                                  border: `1px solid ${palette.borderColor}`,
+                                }}
+                              >
+                                <BookmarkCheck className="h-3.5 w-3.5" />
+                                Reservar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => runItemAction(item.id, 'friend_check')}
+                                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                style={{
+                                  backgroundColor: accent.hex,
+                                  color: accent.contrastText,
+                                }}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Comprei
+                              </button>
+                            </>
+                          )}
+
+                          {item.purchaseStatus === 'reserved' && !item.isArchived && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => runItemAction(item.id, 'friend_check')}
+                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                style={{
+                                  backgroundColor: accent.hex,
+                                  color: accent.contrastText,
+                                }}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Comprei
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => runItemAction(item.id, 'friend_uncheck')}
+                                title="Liberar reserva"
+                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                                style={{ backgroundColor: palette.surfaceMutedBg }}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Liberar
+                              </button>
+                            </>
+                          )}
+
+                          {item.isArchived && (
+                            <>
+                              {!item.revealedToOwner && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => runItemAction(item.id, 'friend_reveal')}
+                                  title="Marcar que o presente já foi entregue ao dono"
+                                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                                  style={{ backgroundColor: palette.surfaceMutedBg }}
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  Já entregue
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => runItemAction(item.id, 'friend_uncheck')}
+                                title="Desfazer check e voltar à vitrine"
+                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                                style={{ backgroundColor: palette.surfaceMutedBg }}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Desfazer
+                              </button>
+                            </>
+                          )}
                         </div>
                       )}
                     </div>
@@ -638,6 +905,127 @@ export function MemberSpace({
           </div>
         )}
       </div>
+
+      {/* Modal de foto ampliada */}
+      {zoomedItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomedItem(null)}
+        >
+          <div
+            className="relative w-full max-w-2xl rounded-3xl border border-slate-700 bg-[#12182b] p-4 sm:p-5 text-slate-100 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomedItem(null)}
+              aria-label="Fechar foto ampliada"
+              className="absolute right-3 top-3 rounded-full bg-slate-800/80 p-2 text-slate-300 hover:bg-slate-700 hover:text-white cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center justify-center rounded-2xl bg-white p-4 max-h-[68vh] overflow-hidden">
+              <img
+                src={zoomedItem.imageUrl}
+                alt={zoomedItem.title}
+                className="max-h-[60vh] max-w-full object-contain"
+              />
+            </div>
+
+            <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-white">{zoomedItem.title}</h3>
+                {zoomedItem.priceLabel && (
+                  <p className="text-xs font-semibold text-slate-400">{zoomedItem.priceLabel}</p>
+                )}
+              </div>
+              {zoomedItem.url && (
+                <a
+                  href={zoomedItem.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white self-start"
+                  style={{ backgroundColor: accent.hex }}
+                >
+                  Abrir na {getStoreNameFromUrl(zoomedItem.url)}
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de recado secreto entre os amigos */}
+      {secretModalItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-slate-700 bg-[#12182b] p-5 sm:p-6 text-slate-100 shadow-2xl">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Lock className="h-4 w-4" style={{ color: accent.hex }} />
+                Recado secreto dos amigos
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSecretModalItem(null)}
+                aria-label="Fechar"
+                className="rounded-full p-2 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-400 mb-3">
+              Item: <strong className="text-slate-200">{secretModalItem.title}</strong>. Esse
+              recado fica invisível para <strong>{owner.name}</strong> — perfeito para
+              combinar vaquinha ou avisar onde comprou.
+            </p>
+
+            <form onSubmit={handleSaveSecretNote} className="space-y-3">
+              <textarea
+                rows={3}
+                maxLength={220}
+                value={secretDraft}
+                onChange={(e) => setSecretDraft(e.target.value)}
+                placeholder="Ex: Vou pegar esse na sexta! Se alguém quiser rachar comigo me chama no zap."
+                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400 resize-none"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSecretDraft('')}
+                  className="text-xs font-semibold text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  Limpar texto
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSecretModalItem(null)}
+                    className="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busyItemId === secretModalItem.id}
+                    className="rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    style={{ backgroundColor: accent.hex }}
+                  >
+                    Salvar recado
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {itemModalOpen && (
         <ItemModal

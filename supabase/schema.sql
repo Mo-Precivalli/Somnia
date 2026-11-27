@@ -1,4 +1,4 @@
--- Schema do Somnia para Supabase (PostgreSQL)
+-- Schema completo do Somnia para Supabase (PostgreSQL)
 -- Cole e execute no SQL Editor do seu projeto Supabase.
 
 create table if not exists public.somnia_members (
@@ -29,6 +29,8 @@ create table if not exists public.somnia_items (
   notes text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  purchase_status text not null default 'available' check (purchase_status in ('available', 'reserved', 'purchased')),
+  secret_note text not null default '',
   checked_by text references public.somnia_members(id) on delete set null,
   checked_at timestamptz,
   revealed_to_owner boolean not null default false
@@ -36,6 +38,21 @@ create table if not exists public.somnia_items (
 
 create index if not exists somnia_items_owner_idx on public.somnia_items(owner_id);
 create index if not exists somnia_items_checked_at_idx on public.somnia_items(checked_at);
+
+-- Ativa RLS sem políticas públicas (bloqueia acesso direto via Publishable key;
+-- o servidor Next.js acessa com a Secret key).
+alter table public.somnia_members enable row level security;
+alter table public.somnia_items enable row level security;
+
+-- Bucket público para imagens de produtos, avatares e capas
+insert into storage.buckets (id, name, public)
+values ('somnia-images', 'somnia-images', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Leitura publica somnia-images" on storage.objects;
+create policy "Leitura publica somnia-images"
+  on storage.objects for select
+  using (bucket_id = 'somnia-images');
 
 -- Seed inicial dos 5 integrantes (idempotente)
 insert into public.somnia_members (id, name, avatar_emoji, bio, theme)

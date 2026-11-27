@@ -2,7 +2,7 @@
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { ImagePlus, KeyRound, UserRound, X } from 'lucide-react';
-import { compressImageFile } from '@/lib/image-client';
+import { uploadCompressedImage } from '@/lib/image-client';
 import { MONTH_NAMES_PT } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
@@ -48,8 +48,8 @@ export function PersonalInfoModal({
     if (!file) return;
     setError('');
     try {
-      const compressed = await compressImageFile(file, 420, 0.82);
-      setAvatarUrl(compressed);
+      const { url } = await uploadCompressedImage(file, 420, 0.82);
+      setAvatarUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao carregar foto.');
     }

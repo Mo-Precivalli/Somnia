@@ -29,7 +29,6 @@ export function isPrivateOrReservedIp(ip: string): boolean {
   }
 
   if (family === 6) {
-    // Bloqueia ULA (fc00::/7), link-local (fe80::/10), site-local (fec0::/10), multicast (ff00::/8) e IPv4-compatível
     const firstSegmentHex = clean.split(':')[0] || '0';
     const firstWord = Number.parseInt(firstSegmentHex, 16);
     if (Number.isNaN(firstWord)) return true;
@@ -82,4 +81,64 @@ export function isGenericStorePlaceholder(
     title: cleanTitle,
     imageUrl: isGenericImage ? '' : imageUrl.trim(),
   };
+}
+
+const IGNORED_SLUG_SEGMENTS = new Set([
+  'dp',
+  'gp',
+  'product',
+  'produto',
+  'p',
+  'item',
+  'itm',
+  'ref',
+  'br',
+  'pt',
+  'shop',
+  'loja',
+]);
+
+/**
+ * Extrai uma sugestão legível de título a partir do slug da URL quando a loja bloqueia HTML.
+ * Ex.: https://www.amazon.com.br/castelo-animado-diana-wynne-jones/dp/B09... -> "Castelo Animado Diana Wynne Jones"
+ */
+export function extractTitleFromUrlSlug(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const segments = parsed.pathname
+      .split('/')
+      .map((s) => decodeURIComponent(s).trim())
+      .filter(Boolean);
+
+    let bestCandidate = '';
+    for (const seg of segments) {
+      const lower = seg.toLowerCase();
+      if (IGNORED_SLUG_SEGMENTS.has(lower)) continue;
+      if (/^(b0[a-z0-9]{6,}|mlb-?\d+|i\.\d+\.\d+|\d+)$/i.test(seg)) continue;
+      if (seg.includes('-') && seg.length > bestCandidate.length) {
+        bestCandidate = seg;
+      }
+    }
+
+    if (!bestCandidate) return '';
+
+    const words = bestCandidate
+      .replace(/\.(html?|php|aspx)$/i, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter((w) => !/^mlb\d*$/i.test(w));
+
+    if (words.length < 2) return '';
+
+    const formatted = words
+      .slice(0, 10)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(' ');
+
+    return formatted.slice(0, 90);
+  } catch {
+    return '';
+  }
 }

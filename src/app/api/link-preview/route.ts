@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { NextResponse } from 'next/server';
 import {
+  extractTitleFromUrlSlug,
   isGenericStorePlaceholder,
   isPrivateOrReservedIp,
 } from '@/lib/link-preview-utils';
@@ -67,6 +68,25 @@ function extractTitleTag(html: string): string {
   return match ? decodeHtmlEntities(match[1].replace(/\s+/g, ' ')) : '';
 }
 
+function buildSlugFallbackResponse(url: string, reason: string) {
+  const slugTitle = extractTitleFromUrlSlug(url);
+  if (slugTitle) {
+    return NextResponse.json({
+      ok: true,
+      partialFromUrl: true,
+      title: slugTitle,
+      imageUrl: '',
+      priceLabel: '',
+      fallbackMessage:
+        'A loja bloqueou a foto automática, mas preenchemos o nome pelo link! Cole um print (Ctrl+V) ou envie a foto abaixo.',
+    });
+  }
+  return NextResponse.json({
+    ok: false,
+    fallbackMessage: reason,
+  });
+}
+
 export async function POST(request: Request) {
   try {
     const viewerId = await getCurrentViewerId();
@@ -79,14 +99,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Informe um link válido.' }, { status: 400 });
     }
 
+    const rawUrl = body.url.trim();
     let targetUrl: URL;
     try {
-      targetUrl = await assertPublicTarget(body.url.trim());
+      targetUrl = await assertPublicTarget(rawUrl);
     } catch {
-      return NextResponse.json({
-        ok: false,
-        fallbackMessage: 'Esse link não pôde ser lido. Preencha os detalhes manualmente abaixo!',
-      });
+      return buildSlugFallbackResponse(
+        rawUrl,
+        'Esse link não pôde ser lido. Preencha os detalhes manualmente abaixo!',
+      );
     }
 
     const controller = new AbortController();
@@ -104,19 +125,18 @@ export async function POST(request: Request) {
       });
 
       if (!response.ok) {
-        return NextResponse.json({
-          ok: false,
-          fallbackMessage:
-            'A loja bloqueou a leitura automática — sem problemas, preencha os campos abaixo rapidinho!',
-        });
+        return buildSlugFallbackResponse(
+          targetUrl.toString(),
+          'A loja bloqueou a leitura automática — sem problemas, preencha os campos ou cole um print (Ctrl+V) abaixo!',
+        );
       }
 
       const contentType = response.headers.get('content-type') ?? '';
       if (!contentType.includes('text/html')) {
-        return NextResponse.json({
-          ok: false,
-          fallbackMessage: 'O link não retornou uma página de produto legível.',
-        });
+        return buildSlugFallbackResponse(
+          targetUrl.toString(),
+          'O link não retornou uma página de produto legível.',
+        );
       }
 
       const html = (await response.text()).slice(0, 350_000);
@@ -141,25 +161,26 @@ export async function POST(request: Request) {
       const priceLabel = priceAmount ? `R$ ${priceAmount.replace('.', ',')}` : '';
 
       if (!filtered.title && !filtered.imageUrl) {
-        return NextResponse.json({
-          ok: false,
-          fallbackMessage:
-            'Essa loja não liberou os dados do produto automaticamente — preencha o nome e cole o link da foto abaixo!',
-        });
+        return buildSlugFallbackResponse(
+          targetUrl.toString(),
+          'Essa loja não liberou os dados do produto automaticamente — preencha o nome e cole a foto (ou Ctrl+V) abaixo!',
+        );
       }
+
+      const resolvedTitle = filtered.title || extractTitleFromUrlSlug(targetUrl.toString());
 
       return NextResponse.json({
         ok: true,
-        title: filtered.title.slice(0, 90),
+        partialFromUrl: !filtered.title && Boolean(resolvedTitle),
+        title: resolvedTitle.slice(0, 90),
         imageUrl: filtered.imageUrl,
         priceLabel: priceLabel.slice(0, 28),
       });
     } catch {
-      return NextResponse.json({
-        ok: false,
-        fallbackMessage:
-          'A loja demorou para responder — preencha o nome e a imagem manualmente abaixo!',
-      });
+      return buildSlugFallbackResponse(
+        targetUrl.toString(),
+        'A loja demorou para responder — preencha o nome e cole a foto (ou Ctrl+V) abaixo!',
+      );
     } finally {
       clearTimeout(timer);
     }

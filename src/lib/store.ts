@@ -1,14 +1,18 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { purgeExpiredArchivedItems, SIXTY_DAYS_MS } from './domain';
+import { purgeExpiredArchivedItems, resolvePurchaseStatus, SIXTY_DAYS_MS } from './domain';
 import type {
   MemberId,
   MemberRecord,
   MemberTheme,
+  PurchaseStatus,
   SomniaDatabase,
   WishlistItemRecord,
 } from './types';
+
+const STORAGE_BUCKET = 'somnia-images';
 
 function createInitialMembers(nowIso: string): MemberRecord[] {
   return [
@@ -179,6 +183,15 @@ async function resolveLocalDbPath(): Promise<string> {
   }
 }
 
+function normalizeLocalItem(item: WishlistItemRecord): WishlistItemRecord {
+  const status = resolvePurchaseStatus(item);
+  return {
+    ...item,
+    purchaseStatus: status,
+    secretNote: item.secretNote ?? '',
+  };
+}
+
 async function readLocalDb(): Promise<SomniaDatabase> {
   const filePath = await resolveLocalDbPath();
   const nowIso = new Date().toISOString();
@@ -188,7 +201,8 @@ async function readLocalDb(): Promise<SomniaDatabase> {
     const defaults = createInitialMembers(nowIso);
     const existingById = new Map((parsed.members ?? []).map((m) => [m.id, m]));
     const members = defaults.map((def) => existingById.get(def.id) ?? def);
-    const { activeOrRecent, removedCount } = purgeExpiredArchivedItems(parsed.items ?? []);
+    const normalizedItems = (parsed.items ?? []).map(normalizeLocalItem);
+    const { activeOrRecent, removedCount } = purgeExpiredArchivedItems(normalizedItems);
     const db: SomniaDatabase = { members, items: activeOrRecent };
     if (removedCount > 0) {
       await writeFile(filePath, JSON.stringify(db, null, 2), 'utf8');
@@ -239,6 +253,8 @@ interface SupabaseItemRow {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  purchase_status?: PurchaseStatus | null;
+  secret_note?: string | null;
   checked_by: MemberId | null;
   checked_at: string | null;
   revealed_to_owner: boolean;
@@ -283,6 +299,13 @@ function toSupabaseMember(member: MemberRecord): SupabaseMemberRow {
 }
 
 function fromSupabaseItem(row: SupabaseItemRow): WishlistItemRecord {
+  const purchaseStatus = resolvePurchaseStatus({
+    purchaseStatus: row.purchase_status ?? undefined,
+    checkedBy: row.checked_by,
+    checkedAt: row.checked_at,
+    revealedToOwner: Boolean(row.revealed_to_owner),
+  });
+
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -294,14 +317,16 @@ function fromSupabaseItem(row: SupabaseItemRow): WishlistItemRecord {
     notes: row.notes ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    purchaseStatus,
+    secretNote: row.secret_note ?? '',
     checkedBy: row.checked_by,
     checkedAt: row.checked_at,
     revealedToOwner: Boolean(row.revealed_to_owner),
   };
 }
 
-function toSupabaseItem(item: WishlistItemRecord): SupabaseItemRow {
-  return {
+function toSupabaseItem(item: WishlistItemRecord, includeV2Columns = true): SupabaseItemRow {
+  const base: SupabaseItemRow = {
     id: item.id,
     owner_id: item.ownerId,
     title: item.title,
@@ -316,6 +341,21 @@ function toSupabaseItem(item: WishlistItemRecord): SupabaseItemRow {
     checked_at: item.checkedAt,
     revealed_to_owner: item.revealedToOwner,
   };
+
+  if (includeV2Columns) {
+    base.purchase_status = item.purchaseStatus;
+    base.secret_note = item.secretNote;
+  }
+
+  return base;
+}
+
+function isMissingV2ColumnError(message: string): boolean {
+  return (
+    message.includes('purchase_status') ||
+    message.includes('secret_note') ||
+    message.includes('PGRST204')
+  );
 }
 
 async function ensureSupabaseMembersSeeded(client: SupabaseClient): Promise<MemberRecord[]> {
@@ -413,8 +453,12 @@ export async function getItemById(itemId: string): Promise<WishlistItemRecord | 
 export async function createItem(item: WishlistItemRecord): Promise<WishlistItemRecord> {
   if (getStorageMode() === 'supabase') {
     const client = getSupabaseClient();
-    const { error } = await client.from('somnia_items').insert(toSupabaseItem(item));
+    const { error } = await client.from('somnia_items').insert(toSupabaseItem(item, true));
     if (error) {
+      if (isMissingV2ColumnError(error.message)) {
+        const legacyRes = await client.from('somnia_items').insert(toSupabaseItem(item, false));
+        if (!legacyRes.error) return item;
+      }
       throw new Error(`Erro ao criar item no Supabase: ${error.message}`);
     }
     return item;
@@ -432,9 +476,16 @@ export async function saveItem(updated: WishlistItemRecord): Promise<WishlistIte
     const client = getSupabaseClient();
     const { error } = await client
       .from('somnia_items')
-      .update(toSupabaseItem(updated))
+      .update(toSupabaseItem(updated, true))
       .eq('id', updated.id);
     if (error) {
+      if (isMissingV2ColumnError(error.message)) {
+        const legacyRes = await client
+          .from('somnia_items')
+          .update(toSupabaseItem(updated, false))
+          .eq('id', updated.id);
+        if (!legacyRes.error) return updated;
+      }
       throw new Error(`Erro ao atualizar item no Supabase: ${error.message}`);
     }
     return updated;
@@ -465,4 +516,53 @@ export async function deleteItem(itemId: string): Promise<boolean> {
     await writeLocalDb({ ...db, items: filtered });
     return true;
   });
+}
+
+/**
+ * Envia uma imagem comprimida para o Supabase Storage (`somnia-images`).
+ * Retorna a URL pública ou `null` quando o Storage não estiver disponível (fallback inline).
+ */
+export async function uploadImageBuffer(
+  memberId: MemberId,
+  buffer: Buffer,
+  contentType: string,
+): Promise<string | null> {
+  if (getStorageMode() !== 'supabase') return null;
+
+  try {
+    const client = getSupabaseClient();
+    const { data: buckets } = await client.storage.listBuckets();
+    const exists = (buckets ?? []).some((b) => b.id === STORAGE_BUCKET);
+    if (!exists) {
+      await client.storage.createBucket(STORAGE_BUCKET, {
+        public: true,
+        fileSizeLimit: 2 * 1024 * 1024,
+      });
+    }
+
+    const extension = contentType.includes('png')
+      ? 'png'
+      : contentType.includes('webp')
+        ? 'webp'
+        : 'jpg';
+    const filePath = `${memberId}/${Date.now()}-${randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await client.storage
+      .from(STORAGE_BUCKET)
+      .upload(filePath, buffer, {
+        contentType,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.warn('Falha no upload para Supabase Storage, usando fallback:', uploadError.message);
+      return null;
+    }
+
+    const { data: publicData } = client.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
+    return publicData.publicUrl || null;
+  } catch (err) {
+    console.warn('Erro ao enviar imagem para Supabase Storage:', err);
+    return null;
+  }
 }

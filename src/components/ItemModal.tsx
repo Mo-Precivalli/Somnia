@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { ImagePlus, Link2, Loader2, Sparkles, X } from 'lucide-react';
-import { compressImageFile } from '@/lib/image-client';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ClipboardPaste, ImagePlus, Link2, Loader2, Sparkles, X } from 'lucide-react';
+import { uploadCompressedImage } from '@/lib/image-client';
 import { PRIORITY_META } from '@/lib/themes';
 import type { ItemPriority, PublicWishlistItem } from '@/lib/types';
 
@@ -27,8 +27,54 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
 
   const [fetchingPreview, setFetchingPreview] = useState(false);
   const [previewHint, setPreviewHint] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageHint, setImageHint] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const processImageBlob = useCallback(async (blob: Blob, sourceLabel: string) => {
+    setError('');
+    setUploadingImage(true);
+    setImageHint('Otimizando imagem...');
+    try {
+      const { url: uploadedUrl, storedInCloud } = await uploadCompressedImage(
+        blob,
+        720,
+        0.8,
+      );
+      setImageUrl(uploadedUrl);
+      setImageHint(
+        storedInCloud
+          ? `${sourceLabel} salva na nuvem!`
+          : `${sourceLabel} otimizada e pronta!`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao processar imagem.');
+      setImageHint('');
+    } finally {
+      setUploadingImage(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            event.preventDefault();
+            void processImageBlob(blob, 'Imagem colada (Ctrl+V)');
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [processImageBlob]);
 
   const handleFetchPreview = async () => {
     if (!url.trim()) {
@@ -45,6 +91,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
       });
       const data = (await response.json()) as {
         ok?: boolean;
+        partialFromUrl?: boolean;
         title?: string;
         imageUrl?: string;
         priceLabel?: string;
@@ -54,7 +101,11 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
         if (data.title && !title.trim()) setTitle(data.title);
         if (data.imageUrl && !imageUrl.trim()) setImageUrl(data.imageUrl);
         if (data.priceLabel && !priceLabel.trim()) setPriceLabel(data.priceLabel);
-        setPreviewHint('Dados puxados do link! Revise se ficou certinho.');
+        setPreviewHint(
+          data.partialFromUrl && data.fallbackMessage
+            ? data.fallbackMessage
+            : 'Dados puxados do link! Revise se ficou certinho.',
+        );
       } else {
         setPreviewHint(
           data.fallbackMessage ||
@@ -71,13 +122,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
   const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    setError('');
-    try {
-      const compressed = await compressImageFile(file, 720, 0.8);
-      setImageUrl(compressed);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao processar imagem.');
-    }
+    await processImageBlob(file, 'Foto');
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -213,7 +258,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
                 maxLength={28}
                 value={priceLabel}
                 onChange={(e) => setPriceLabel(e.target.value)}
-                placeholder="Ex: R$ 149,90"
+                placeholder="Ex: 149,90 ou R$ 200"
                 className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
               />
             </div>
@@ -221,27 +266,36 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Foto do item (link da imagem ou enviar do celular)
+              Foto do item (link, upload ou Ctrl+V)
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="Cole a URL da imagem ou envie uma foto →"
+                placeholder="Cole a URL da imagem ou aperte Ctrl+V →"
                 className="flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
               />
               <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 cursor-pointer shrink-0">
-                <ImagePlus className="h-4 w-4" />
-                Enviar foto
+                {uploadingImage ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ImagePlus className="h-4 w-4" />
+                )}
+                {uploadingImage ? 'Enviando...' : 'Enviar foto'}
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingImage}
                   onChange={handleImageUpload}
                   className="hidden"
                 />
               </label>
             </div>
+            <p className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
+              <ClipboardPaste className="h-3.5 w-3.5 shrink-0" style={{ color: accentHex }} />
+              {imageHint || 'Dica: no computador você pode copiar uma imagem ou print e colar direto com Ctrl+V.'}
+            </p>
             {imageUrl && (
               <div className="mt-2 relative h-40 w-full overflow-hidden rounded-xl border border-slate-700 bg-white/95 flex items-center justify-center p-3">
                 <img
@@ -251,7 +305,10 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
                 />
                 <button
                   type="button"
-                  onClick={() => setImageUrl('')}
+                  onClick={() => {
+                    setImageUrl('');
+                    setImageHint('');
+                  }}
                   className="absolute right-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-black cursor-pointer"
                 >
                   Remover foto
@@ -286,7 +343,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingImage}
               className="rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: accentHex }}
             >

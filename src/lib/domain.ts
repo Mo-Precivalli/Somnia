@@ -9,6 +9,7 @@ import type {
   MemberTheme,
   PublicMember,
   PublicWishlistItem,
+  PurchaseStatus,
   SomniaDatabase,
   ThemePaletteId,
   WishlistItemRecord,
@@ -144,8 +145,63 @@ export function sanitizeText(value: unknown, maxLength: number): string {
   return value.trim().slice(0, maxLength);
 }
 
+export interface PinRateLimiter {
+  checkAllowed: (key: string, nowMs?: number) => { allowed: boolean; retryAfterSeconds: number };
+  recordFailure: (key: string, nowMs?: number) => void;
+  reset: (key: string) => void;
+}
+
 /**
- * Remove automaticamente itens que estão no arquivo há 60 dias ou mais.
+ * Limita tentativas consecutivas de PIN para evitar chutes sem atrapalhar quem acerta.
+ */
+export function createPinRateLimiter(
+  maxAttempts = 5,
+  windowMs = 120_000,
+): PinRateLimiter {
+  const entries = new Map<string, { failures: number; blockedUntilMs: number; lastAttemptMs: number }>();
+
+  return {
+    checkAllowed(key, nowMs = Date.now()) {
+      const entry = entries.get(key);
+      if (!entry) return { allowed: true, retryAfterSeconds: 0 };
+      if (entry.blockedUntilMs > nowMs) {
+        return {
+          allowed: false,
+          retryAfterSeconds: Math.max(1, Math.ceil((entry.blockedUntilMs - nowMs) / 1000)),
+        };
+      }
+      if (nowMs - entry.lastAttemptMs > windowMs) {
+        entries.delete(key);
+      }
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+    recordFailure(key, nowMs = Date.now()) {
+      const current = entries.get(key);
+      const isStale = !current || nowMs - current.lastAttemptMs > windowMs;
+      const failures = isStale ? 1 : current.failures + 1;
+      const blockedUntilMs = failures >= maxAttempts ? nowMs + windowMs : 0;
+      entries.set(key, { failures, blockedUntilMs, lastAttemptMs: nowMs });
+    },
+    reset(key) {
+      entries.delete(key);
+    },
+  };
+}
+
+export function resolvePurchaseStatus(item: {
+  purchaseStatus?: PurchaseStatus;
+  checkedBy: MemberId | null;
+  checkedAt: string | null;
+  revealedToOwner: boolean;
+}): PurchaseStatus {
+  if (item.purchaseStatus) return item.purchaseStatus;
+  if (item.checkedAt || item.revealedToOwner) return 'purchased';
+  if (item.checkedBy) return 'purchased';
+  return 'available';
+}
+
+/**
+ * Remove automaticamente itens comprados que estão no arquivo há 60 dias ou mais.
  */
 export function purgeExpiredArchivedItems(
   items: WishlistItemRecord[],
@@ -189,14 +245,15 @@ export function toPublicMember(member: MemberRecord): PublicMember {
 
 /**
  * Projeta um item para quem está vendo, aplicando o Modo Surpresa:
- * - Se o visualizador é o dono do cantinho e o item ainda não foi revelado,
- *   oculta qualquer marcação de compra (checkedBy, checkedAt, isArchived).
+ * - Para o dono: `secretNote` é SEMPRE oculto; reservas/compras não reveladas permanecem ocultas na Vitrine.
+ * - Para amigos: reservas ficam visíveis na Vitrine (`isArchived: false`); compras vão para o Arquivo (`isArchived: true`).
  */
 export function toPublicWishlistItem(
   item: WishlistItemRecord,
   viewerId: MemberId | null,
   nowMs: number = Date.now(),
 ): PublicWishlistItem {
+  const status = resolvePurchaseStatus(item);
   const isOwner = viewerId === item.ownerId;
   const hideSurpriseFromOwner = isOwner && !item.revealedToOwner;
 
@@ -212,6 +269,8 @@ export function toPublicWishlistItem(
       notes: item.notes,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
+      purchaseStatus: 'available',
+      secretNote: '',
       isArchived: false,
       checkedBy: null,
       checkedAt: null,
@@ -220,7 +279,9 @@ export function toPublicWishlistItem(
     };
   }
 
-  const isArchived = Boolean(item.checkedBy || item.checkedAt || item.revealedToOwner);
+  const isPurchasedOrRevealed = status === 'purchased' || item.revealedToOwner;
+  const isArchived = isPurchasedOrRevealed;
+
   let daysUntilCleanup: number | null = null;
   if (isArchived && item.checkedAt) {
     const checkedMs = Date.parse(item.checkedAt);
@@ -241,6 +302,8 @@ export function toPublicWishlistItem(
     notes: item.notes,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
+    purchaseStatus: isPurchasedOrRevealed ? 'purchased' : status,
+    secretNote: isOwner ? '' : item.secretNote ?? '',
     isArchived,
     checkedBy: item.checkedBy,
     checkedAt: item.checkedAt,
@@ -263,8 +326,10 @@ export function projectStateForViewer(
 }
 
 export type ItemAction =
+  | 'friend_reserve'
   | 'friend_check'
   | 'friend_uncheck'
+  | 'friend_secret_note'
   | 'friend_reveal'
   | 'owner_received';
 
@@ -273,8 +338,49 @@ export function applyItemAction(
   actorId: MemberId,
   action: ItemAction,
   nowIso: string = new Date().toISOString(),
+  secretNoteInput?: string,
 ): { ok: true; item: WishlistItemRecord } | { ok: false; status: number; error: string } {
   const isOwner = actorId === item.ownerId;
+  const currentStatus = resolvePurchaseStatus(item);
+
+  if (action === 'friend_reserve') {
+    if (isOwner) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Você não precisa reservar itens do seu próprio cantinho.',
+      };
+    }
+    if (currentStatus === 'purchased') {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Este presente já foi comprado por outro amigo.',
+      };
+    }
+    if (currentStatus === 'reserved' && item.checkedBy && item.checkedBy !== actorId) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Este presente já está reservado por outro amigo.',
+      };
+    }
+    return {
+      ok: true,
+      item: {
+        ...item,
+        purchaseStatus: 'reserved',
+        checkedBy: actorId,
+        checkedAt: null,
+        revealedToOwner: false,
+        secretNote:
+          secretNoteInput !== undefined
+            ? sanitizeText(secretNoteInput, 220)
+            : item.secretNote ?? '',
+        updatedAt: nowIso,
+      },
+    };
+  }
 
   if (action === 'friend_check') {
     if (isOwner) {
@@ -284,7 +390,11 @@ export function applyItemAction(
         error: 'Use "Já ganhei!" para arquivar um item do seu próprio cantinho.',
       };
     }
-    if (item.checkedBy && item.checkedBy !== actorId) {
+    if (
+      currentStatus === 'purchased' &&
+      item.checkedBy &&
+      item.checkedBy !== actorId
+    ) {
       return {
         ok: false,
         status: 409,
@@ -295,9 +405,14 @@ export function applyItemAction(
       ok: true,
       item: {
         ...item,
+        purchaseStatus: 'purchased',
         checkedBy: actorId,
         checkedAt: nowIso,
         revealedToOwner: false,
+        secretNote:
+          secretNoteInput !== undefined
+            ? sanitizeText(secretNoteInput, 220)
+            : item.secretNote ?? '',
         updatedAt: nowIso,
       },
     };
@@ -308,16 +423,36 @@ export function applyItemAction(
       return {
         ok: false,
         status: 403,
-        error: 'Apenas quem está presenteando pode desfazer o check.',
+        error: 'Apenas quem está presenteando pode liberar ou desfazer o check.',
       };
     }
     return {
       ok: true,
       item: {
         ...item,
+        purchaseStatus: 'available',
         checkedBy: null,
         checkedAt: null,
         revealedToOwner: false,
+        secretNote: '',
+        updatedAt: nowIso,
+      },
+    };
+  }
+
+  if (action === 'friend_secret_note') {
+    if (isOwner) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Recados secretos são exclusivos para os amigos combinarem o presente.',
+      };
+    }
+    return {
+      ok: true,
+      item: {
+        ...item,
+        secretNote: sanitizeText(secretNoteInput, 220),
         updatedAt: nowIso,
       },
     };
@@ -331,7 +466,7 @@ export function applyItemAction(
         error: 'Somente amigos podem marcar como presente já entregue.',
       };
     }
-    if (!item.checkedBy) {
+    if (currentStatus !== 'purchased' || !item.checkedBy) {
       return {
         ok: false,
         status: 400,
@@ -361,6 +496,7 @@ export function applyItemAction(
     ok: true,
     item: {
       ...item,
+      purchaseStatus: 'purchased',
       checkedBy: item.checkedBy ?? actorId,
       checkedAt: item.checkedAt ?? nowIso,
       revealedToOwner: true,
