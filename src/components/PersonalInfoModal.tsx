@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { ImagePlus, KeyRound, UserRound, X } from 'lucide-react';
+import { Eye, EyeOff, ImagePlus, KeyRound, UserRound, X } from 'lucide-react';
 import { uploadCompressedImage } from '@/lib/image-client';
-import { MONTH_NAMES_PT } from '@/lib/themes';
+import { getContrastTextColor, MONTH_NAMES_PT } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
 interface PersonalInfoModalProps {
@@ -39,9 +39,12 @@ export function PersonalInfoModal({
   // Troca opcional de PIN
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [showCurrentPin, setShowCurrentPin] = useState(false);
+  const [showNewPin, setShowNewPin] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const accentContrastText = getContrastTextColor(accentHex);
 
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -317,25 +320,57 @@ export function PersonalInfoModal({
               <KeyRound className="h-3.5 w-3.5" style={{ color: accentHex }} />
               Trocar PIN (opcional)
             </p>
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={currentPin}
-                onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="PIN atual"
-                className="rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400"
-              />
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={newPin}
-                onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="Novo PIN (4 dígitos)"
-                className="rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="relative">
+                <input
+                  type={showCurrentPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  maxLength={4}
+                  value={currentPin}
+                  onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="PIN atual (••••)"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-3 pr-9 py-2 text-xs tracking-widest placeholder:tracking-normal text-white focus:outline-none focus:border-indigo-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPin((v) => !v)}
+                  aria-label={showCurrentPin ? 'Ocultar PIN atual' : 'Visualizar PIN atual'}
+                  title={showCurrentPin ? 'Ocultar PIN atual' : 'Visualizar PIN atual'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  {showCurrentPin ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={showNewPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  maxLength={4}
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="Novo PIN (4 dígitos)"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-900/80 pl-3 pr-9 py-2 text-xs tracking-widest placeholder:tracking-normal text-white focus:outline-none focus:border-indigo-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPin((v) => !v)}
+                  aria-label={showNewPin ? 'Ocultar novo PIN' : 'Visualizar novo PIN'}
+                  title={showNewPin ? 'Ocultar novo PIN' : 'Visualizar novo PIN'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  {showNewPin ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -352,8 +387,8 @@ export function PersonalInfoModal({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition cursor-pointer disabled:opacity-50"
-              style={{ backgroundColor: accentHex }}
+              className="rounded-xl px-5 py-2.5 text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{ backgroundColor: accentHex, color: accentContrastText }}
             >
               {saving ? 'Salvando...' : 'Salvar ficha'}
             </button>

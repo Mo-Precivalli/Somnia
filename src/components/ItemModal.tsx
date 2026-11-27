@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ClipboardPaste, ImagePlus, Link2, Loader2, Sparkles, X } from 'lucide-react';
 import { uploadCompressedImage } from '@/lib/image-client';
-import { PRIORITY_META } from '@/lib/themes';
+import { getContrastTextColor, PRIORITY_META } from '@/lib/themes';
 import type { ItemPriority, PublicWishlistItem } from '@/lib/types';
 
 interface ItemModalProps {
@@ -202,8 +202,8 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
                 type="button"
                 onClick={handleFetchPreview}
                 disabled={fetchingPreview}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-white transition cursor-pointer disabled:opacity-50"
-                style={{ backgroundColor: accentHex }}
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border bg-slate-900/90 hover:bg-slate-800 px-3.5 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                style={{ borderColor: accentHex, color: accentHex }}
               >
                 {fetchingPreview ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -344,8 +344,11 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
             <button
               type="submit"
               disabled={saving || uploadingImage}
-              className="rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition cursor-pointer disabled:opacity-50"
-              style={{ backgroundColor: accentHex }}
+              className="rounded-xl px-5 py-2.5 text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              style={{
+                backgroundColor: accentHex,
+                color: getContrastTextColor(accentHex),
+              }}
             >
               {saving ? 'Salvando...' : initialItem ? 'Salvar alterações' : 'Adicionar à vitrine'}
             </button>

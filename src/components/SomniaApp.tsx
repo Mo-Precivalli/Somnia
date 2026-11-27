@@ -191,11 +191,25 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
             <button
               type="button"
               onClick={handleLogout}
-              title="Trocar pessoa"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-900/70 px-2.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
+              title={`Logado como ${currentViewer.name}. Clique para trocar de perfil`}
+              className="inline-flex items-center gap-2 rounded-xl border bg-slate-900/85 px-2.5 py-1.5 text-xs font-semibold text-slate-100 hover:bg-slate-800 cursor-pointer"
+              style={{ borderColor: `${resolveThemeAccent(currentViewer.theme).hex}66` }}
             >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Trocar ({currentViewer.name})</span>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-bold"
+                style={{
+                  backgroundColor: resolveThemeAccent(currentViewer.theme).softHex,
+                  color: resolveThemeAccent(currentViewer.theme).hex,
+                }}
+              >
+                <span>{currentViewer.avatarEmoji}</span>
+                <span>Você: {currentViewer.name}</span>
+              </span>
+              <span className="hidden sm:inline-flex items-center gap-1 text-slate-300">
+                <LogOut className="h-3.5 w-3.5" />
+                Trocar
+              </span>
+              <LogOut className="h-3.5 w-3.5 sm:hidden text-slate-300" />
             </button>
           </div>
         </div>

@@ -278,6 +278,14 @@ export function MemberSpace({
     }
   };
 
+  const handleFriendPurchase = async (item: PublicWishlistItem) => {
+    const confirmed = window.confirm(
+      `Confirmar que você comprou "${item.title}"? Ele irá para o arquivo de 60 dias sem ${owner.name} ver.`,
+    );
+    if (!confirmed) return;
+    await runItemAction(item.id, 'friend_check');
+  };
+
   const handleDeleteItem = async (item: PublicWishlistItem) => {
     if (!window.confirm(`Remover "${item.title}" da sua vitrine?`)) return;
     setBusyItemId(item.id);
@@ -444,11 +452,12 @@ export function MemberSpace({
             )}
 
             {infoChips.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {infoChips.map((chip) => (
                   <div
                     key={chip.label}
-                    className="rounded-2xl px-3.5 py-2.5"
+                    title={chip.value}
+                    className="group relative rounded-2xl px-3.5 py-2.5"
                     style={{
                       backgroundColor: palette.surfaceMutedBg,
                       border: `1px solid ${palette.borderColor}`,
@@ -460,9 +469,17 @@ export function MemberSpace({
                     >
                       {chip.label}
                     </span>
-                    <span className="mt-0.5 block text-xs font-semibold truncate" title={chip.value}>
+                    <span className="mt-0.5 block text-xs font-semibold leading-snug line-clamp-2 break-words">
                       {chip.value}
                     </span>
+                    {chip.value.length > 36 && (
+                      <div
+                        role="tooltip"
+                        className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute left-0 right-0 bottom-full mb-1.5 z-30 rounded-xl border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs font-medium text-slate-100 shadow-xl break-words"
+                      >
+                        {chip.value}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -683,12 +700,14 @@ export function MemberSpace({
                       {item.title}
                     </h3>
 
-                    <p
-                      className="mt-1.5 text-xs leading-relaxed line-clamp-2 min-h-[2.25rem]"
-                      style={{ color: palette.textSecondary }}
-                    >
-                      {item.notes || 'Sem observações adicionais.'}
-                    </p>
+                    {item.notes && (
+                      <p
+                        className="mt-1.5 text-xs leading-relaxed line-clamp-2"
+                        style={{ color: palette.textSecondary }}
+                      >
+                        {item.notes}
+                      </p>
+                    )}
 
                     {!isOwner && item.purchaseStatus === 'reserved' && (
                       <div
@@ -744,31 +763,33 @@ export function MemberSpace({
                     )}
 
                     <div
-                      className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2 border-t mt-4"
+                      className="mt-auto pt-3.5 flex flex-col gap-2.5 border-t mt-4"
                       style={{ borderColor: palette.borderColor }}
                     >
-                      {item.url ? (
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-bold hover:underline"
-                          style={{ color: accent.hex }}
-                        >
-                          Ver na {storeName}
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      ) : (
-                        <span
-                          className="text-[11px]"
-                          style={{ color: palette.textSecondary }}
-                        >
-                          Sem link externo
-                        </span>
-                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        {item.url ? (
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-bold hover:underline"
+                            style={{ color: accent.hex }}
+                          >
+                            Ver na {storeName}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        ) : (
+                          <span
+                            className="text-[11px]"
+                            style={{ color: palette.textSecondary }}
+                          >
+                            Sem link externo
+                          </span>
+                        )}
+                      </div>
 
                       {isOwner ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2 w-full">
                           {!item.isArchived && (
                             <>
                               <button
@@ -779,10 +800,11 @@ export function MemberSpace({
                                   setItemModalOpen(true);
                                 }}
                                 title="Editar desejo"
-                                className="rounded-xl p-2 transition cursor-pointer hover:opacity-80"
+                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer hover:opacity-80"
                                 style={{ backgroundColor: palette.surfaceMutedBg }}
                               >
                                 <Pencil className="h-3.5 w-3.5" />
+                                Editar
                               </button>
                               <button
                                 type="button"
@@ -803,44 +825,67 @@ export function MemberSpace({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleDeleteItem(item)}
-                            title="Remover item"
-                            className="rounded-xl p-2 text-rose-400 transition cursor-pointer hover:bg-rose-500/15"
+                            title="Excluir item da vitrine"
+                            aria-label={`Excluir ${item.title}`}
+                            className="ml-auto rounded-xl border border-rose-500/25 p-2 text-rose-400 transition cursor-pointer hover:bg-rose-500/15"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setSecretModalItem(item);
-                              setSecretDraft(item.secretNote);
-                            }}
-                            title="Recado secreto entre os amigos (ex: combinar vaquinha)"
-                            className="rounded-xl p-2 transition cursor-pointer"
-                            style={{
-                              backgroundColor: item.secretNote
-                                ? accent.softHex
-                                : palette.surfaceMutedBg,
-                              color: item.secretNote ? accent.hex : palette.textPrimary,
-                            }}
-                          >
-                            <MessageSquareHeart className="h-3.5 w-3.5" />
-                          </button>
+                        <div className="flex flex-wrap items-center gap-1.5 w-full">
+                          {(() => {
+                            const hasSecret = Boolean(item.secretNote.trim());
+                            const noteCount = hasSecret
+                              ? item.secretNote.split(/\n+/).filter((l) => l.trim()).length
+                              : 0;
+                            return (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setSecretModalItem(item);
+                                  setSecretDraft(item.secretNote);
+                                }}
+                                title="Combinar vaquinha / Recados secretos"
+                                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
+                                style={{
+                                  backgroundColor: hasSecret
+                                    ? accent.softHex
+                                    : palette.surfaceMutedBg,
+                                  color: hasSecret ? accent.hex : palette.textPrimary,
+                                  border: hasSecret
+                                    ? `1px solid ${accent.hex}`
+                                    : `1px solid ${palette.borderColor}`,
+                                }}
+                              >
+                                <MessageSquareHeart className="h-3.5 w-3.5 shrink-0" />
+                                <span>{hasSecret ? 'Recado' : 'Vaquinha'}</span>
+                                {hasSecret && (
+                                  <span
+                                    className="inline-flex items-center justify-center min-w-[1.1rem] h-4 rounded-full px-1 text-[10px] font-extrabold"
+                                    style={{
+                                      backgroundColor: accent.hex,
+                                      color: accent.contrastText,
+                                    }}
+                                  >
+                                    {noteCount}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })()}
 
                           {item.purchaseStatus === 'available' && (
-                            <>
+                            <div className="ml-auto flex items-center gap-1.5">
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => runItemAction(item.id, 'friend_reserve')}
-                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
                                 style={{
-                                  backgroundColor: palette.surfaceMutedBg,
-                                  color: palette.textPrimary,
-                                  border: `1px solid ${palette.borderColor}`,
+                                  backgroundColor: accent.hex,
+                                  color: accent.contrastText,
                                 }}
                               >
                                 <BookmarkCheck className="h-3.5 w-3.5" />
@@ -849,26 +894,27 @@ export function MemberSpace({
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => runItemAction(item.id, 'friend_check')}
-                                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                onClick={() => handleFriendPurchase(item)}
+                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
                                 style={{
-                                  backgroundColor: accent.hex,
-                                  color: accent.contrastText,
+                                  backgroundColor: palette.surfaceMutedBg,
+                                  color: palette.textPrimary,
+                                  border: `1px solid ${palette.borderColor}`,
                                 }}
                               >
                                 <Check className="h-3.5 w-3.5" />
                                 Comprei
                               </button>
-                            </>
+                            </div>
                           )}
 
                           {item.purchaseStatus === 'reserved' && !item.isArchived && (
-                            <>
+                            <div className="ml-auto flex items-center gap-1.5">
                               <button
                                 type="button"
                                 disabled={isBusy}
-                                onClick={() => runItemAction(item.id, 'friend_check')}
-                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                onClick={() => handleFriendPurchase(item)}
+                                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: accent.hex,
                                   color: accent.contrastText,
@@ -883,16 +929,19 @@ export function MemberSpace({
                                 onClick={() => runItemAction(item.id, 'friend_uncheck')}
                                 title="Liberar reserva"
                                 className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
-                                style={{ backgroundColor: palette.surfaceMutedBg }}
+                                style={{
+                                  backgroundColor: palette.surfaceMutedBg,
+                                  border: `1px solid ${palette.borderColor}`,
+                                }}
                               >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Liberar
                               </button>
-                            </>
+                            </div>
                           )}
 
                           {item.isArchived && (
-                            <>
+                            <div className="ml-auto flex items-center gap-1.5">
                               {!item.revealedToOwner && (
                                 <button
                                   type="button"
@@ -917,7 +966,7 @@ export function MemberSpace({
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Desfazer
                               </button>
-                            </>
+                            </div>
                           )}
                         </div>
                       )}
@@ -971,8 +1020,8 @@ export function MemberSpace({
                   href={zoomedItem.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white self-start"
-                  style={{ backgroundColor: accent.hex }}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold self-start"
+                  style={{ backgroundColor: accent.hex, color: accent.contrastText }}
                 >
                   Abrir na {getStoreNameFromUrl(zoomedItem.url)}
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1039,8 +1088,8 @@ export function MemberSpace({
                   <button
                     type="submit"
                     disabled={busyItemId === secretModalItem.id}
-                    className="rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer disabled:opacity-50"
-                    style={{ backgroundColor: accent.hex }}
+                    className="rounded-xl px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                    style={{ backgroundColor: accent.hex, color: accent.contrastText }}
                   >
                     Salvar recado
                   </button>

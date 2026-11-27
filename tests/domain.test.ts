@@ -316,8 +316,12 @@ test('Personalização valida novos temas, cor livre HEX, contraste automático 
   const invalidHex = sanitizeTheme({ customAccentHex: 'javascript:alert(1)' }, baseFallback);
   assert.equal(invalidHex.customAccentHex, '');
 
+  assert.equal(getContrastTextColor('#ffffff'), '#0f172a');
   assert.equal(getContrastTextColor('#facc15'), '#0f172a');
+  assert.equal(getContrastTextColor('#ab88fb'), '#0f172a');
   assert.equal(getContrastTextColor('#4f46e5'), '#ffffff');
+  assert.equal(getContrastTextColor('#6366f1'), '#ffffff');
+  assert.equal(getContrastTextColor('#1e1b4b'), '#ffffff');
 
   assert.equal(getMemberPreposition('thiago'), 'do');
   assert.equal(getMemberPreposition('lucas'), 'do');

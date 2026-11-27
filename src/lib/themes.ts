@@ -511,15 +511,19 @@ export function isValidHexColor(value: string): boolean {
 }
 
 /**
- * Calcula a cor de texto (#ffffff ou #0f172a) com maior contraste sobre um fundo HEX.
+ * Calcula a cor de texto (#ffffff ou #0f172a) com maior contraste WCAG sobre um fundo HEX.
  */
 export function getContrastTextColor(hex: string): '#0f172a' | '#ffffff' {
   if (!isValidHexColor(hex)) return '#ffffff';
-  const r = Number.parseInt(hex.slice(1, 3), 16) / 255;
-  const g = Number.parseInt(hex.slice(3, 5), 16) / 255;
-  const b = Number.parseInt(hex.slice(5, 7), 16) / 255;
+  const toLinear = (channel: number): number => {
+    const srgb = channel / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  const r = toLinear(Number.parseInt(hex.slice(1, 3), 16));
+  const g = toLinear(Number.parseInt(hex.slice(3, 5), 16));
+  const b = toLinear(Number.parseInt(hex.slice(5, 7), 16));
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.62 ? '#0f172a' : '#ffffff';
+  return luminance > 0.22 ? '#0f172a' : '#ffffff';
 }
 
 export function hexToSoftRgba(hex: string, alpha = 0.16): string {
@@ -547,7 +551,7 @@ export function resolveThemeAccent(theme: Pick<MemberTheme, 'accent' | 'customAc
   return {
     hex: preset.hex,
     softHex: preset.softHex,
-    contrastText: preset.contrastText,
+    contrastText: getContrastTextColor(preset.hex),
   };
 }
 
