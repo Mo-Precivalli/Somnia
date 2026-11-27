@@ -772,11 +772,11 @@ export function MemberSpace({
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-bold hover:underline"
+                            className="min-w-0 truncate inline-flex items-center gap-1 text-xs font-bold hover:underline"
                             style={{ color: accent.hex }}
                           >
-                            Ver na {storeName}
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <span className="truncate">Ver na {storeName}</span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                           </a>
                         ) : (
                           <span
@@ -786,6 +786,49 @@ export function MemberSpace({
                             Sem link externo
                           </span>
                         )}
+
+                        {!isOwner &&
+                          (() => {
+                            const hasSecret = Boolean(item.secretNote.trim());
+                            const noteCount = hasSecret
+                              ? item.secretNote.split(/\n+/).filter((l) => l.trim()).length
+                              : 0;
+                            return (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setSecretModalItem(item);
+                                  setSecretDraft(item.secretNote);
+                                }}
+                                title="Combinar vaquinha / Recados secretos"
+                                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold transition cursor-pointer"
+                                style={{
+                                  backgroundColor: hasSecret
+                                    ? accent.softHex
+                                    : palette.surfaceMutedBg,
+                                  color: hasSecret ? accent.hex : palette.textPrimary,
+                                  border: hasSecret
+                                    ? `1px solid ${accent.hex}`
+                                    : `1px solid ${palette.borderColor}`,
+                                }}
+                              >
+                                <MessageSquareHeart className="h-3.5 w-3.5 shrink-0" />
+                                <span>{hasSecret ? 'Recado' : 'Vaquinha'}</span>
+                                {hasSecret && (
+                                  <span
+                                    className="inline-flex items-center justify-center min-w-[1.1rem] h-4 rounded-full px-1 text-[10px] font-extrabold"
+                                    style={{
+                                      backgroundColor: accent.hex,
+                                      color: accent.contrastText,
+                                    }}
+                                  >
+                                    {noteCount}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })()}
                       </div>
 
                       {isOwner ? (
@@ -833,94 +876,52 @@ export function MemberSpace({
                           </button>
                         </div>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5 w-full">
-                          {(() => {
-                            const hasSecret = Boolean(item.secretNote.trim());
-                            const noteCount = hasSecret
-                              ? item.secretNote.split(/\n+/).filter((l) => l.trim()).length
-                              : 0;
-                            return (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => {
-                                  setSecretModalItem(item);
-                                  setSecretDraft(item.secretNote);
-                                }}
-                                title="Combinar vaquinha / Recados secretos"
-                                className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer"
-                                style={{
-                                  backgroundColor: hasSecret
-                                    ? accent.softHex
-                                    : palette.surfaceMutedBg,
-                                  color: hasSecret ? accent.hex : palette.textPrimary,
-                                  border: hasSecret
-                                    ? `1px solid ${accent.hex}`
-                                    : `1px solid ${palette.borderColor}`,
-                                }}
-                              >
-                                <MessageSquareHeart className="h-3.5 w-3.5 shrink-0" />
-                                <span>{hasSecret ? 'Recado' : 'Vaquinha'}</span>
-                                {hasSecret && (
-                                  <span
-                                    className="inline-flex items-center justify-center min-w-[1.1rem] h-4 rounded-full px-1 text-[10px] font-extrabold"
-                                    style={{
-                                      backgroundColor: accent.hex,
-                                      color: accent.contrastText,
-                                    }}
-                                  >
-                                    {noteCount}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })()}
-
+                        <div className="grid grid-cols-2 gap-2 w-full">
                           {item.purchaseStatus === 'available' && (
-                            <div className="ml-auto flex items-center gap-1.5">
+                            <>
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => runItemAction(item.id, 'friend_reserve')}
-                                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: accent.hex,
                                   color: accent.contrastText,
                                 }}
                               >
-                                <BookmarkCheck className="h-3.5 w-3.5" />
+                                <BookmarkCheck className="h-3.5 w-3.5 shrink-0" />
                                 Reservar
                               </button>
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleFriendPurchase(item)}
-                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: palette.surfaceMutedBg,
                                   color: palette.textPrimary,
                                   border: `1px solid ${palette.borderColor}`,
                                 }}
                               >
-                                <Check className="h-3.5 w-3.5" />
+                                <Check className="h-3.5 w-3.5 shrink-0" />
                                 Comprei
                               </button>
-                            </div>
+                            </>
                           )}
 
                           {item.purchaseStatus === 'reserved' && !item.isArchived && (
-                            <div className="ml-auto flex items-center gap-1.5">
+                            <>
                               <button
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleFriendPurchase(item)}
-                                className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer disabled:opacity-50"
                                 style={{
                                   backgroundColor: accent.hex,
                                   color: accent.contrastText,
                                 }}
                               >
-                                <Check className="h-3.5 w-3.5" />
+                                <Check className="h-3.5 w-3.5 shrink-0" />
                                 Comprei
                               </button>
                               <button
@@ -928,30 +929,33 @@ export function MemberSpace({
                                 disabled={isBusy}
                                 onClick={() => runItemAction(item.id, 'friend_uncheck')}
                                 title="Liberar reserva"
-                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer"
                                 style={{
                                   backgroundColor: palette.surfaceMutedBg,
                                   border: `1px solid ${palette.borderColor}`,
                                 }}
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                                 Liberar
                               </button>
-                            </div>
+                            </>
                           )}
 
                           {item.isArchived && (
-                            <div className="ml-auto flex items-center gap-1.5">
+                            <>
                               {!item.revealedToOwner && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => runItemAction(item.id, 'friend_reveal')}
                                   title="Marcar que o presente já foi entregue ao dono"
-                                  className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
-                                  style={{ backgroundColor: palette.surfaceMutedBg }}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer"
+                                  style={{
+                                    backgroundColor: palette.surfaceMutedBg,
+                                    border: `1px solid ${palette.borderColor}`,
+                                  }}
                                 >
-                                  <Eye className="h-3.5 w-3.5" />
+                                  <Eye className="h-3.5 w-3.5 shrink-0" />
                                   Já entregue
                                 </button>
                               )}
@@ -960,13 +964,18 @@ export function MemberSpace({
                                 disabled={isBusy}
                                 onClick={() => runItemAction(item.id, 'friend_uncheck')}
                                 title="Desfazer check e voltar à vitrine"
-                                className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
-                                style={{ backgroundColor: palette.surfaceMutedBg }}
+                                className={`${
+                                  item.revealedToOwner ? 'col-span-2' : ''
+                                } inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold cursor-pointer`}
+                                style={{
+                                  backgroundColor: palette.surfaceMutedBg,
+                                  border: `1px solid ${palette.borderColor}`,
+                                }}
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
                                 Desfazer
                               </button>
-                            </div>
+                            </>
                           )}
                         </div>
                       )}
