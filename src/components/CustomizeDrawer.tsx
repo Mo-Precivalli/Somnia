@@ -80,7 +80,12 @@ export function CustomizeDrawer({
     setUploadingBanner(true);
     try {
       const { url } = await uploadCompressedImage(file, 1080, 0.78);
-      updateDraft({ bannerUrl: url });
+      updateDraft({
+        bannerUrl: url,
+        bannerPosX: 50,
+        bannerPosY: 50,
+        bannerZoom: 100,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao processar capa.');
     } finally {
@@ -95,6 +100,9 @@ export function CustomizeDrawer({
       customAccentHex: '',
       banner: 'constelacao',
       bannerUrl: '',
+      bannerPosX: 50,
+      bannerPosY: 50,
+      bannerZoom: 100,
       backgroundPattern: 'liso',
       font: 'jakarta',
       cardStyle: 'vidro',
@@ -473,6 +481,111 @@ export function CustomizeDrawer({
                       />
                     </label>
                   </div>
+
+                  {normalized.bannerUrl && (
+                    <div className="mt-3 rounded-2xl border border-slate-700/80 bg-slate-900/70 p-3 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-200">
+                          Ajustar enquadramento da capa
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft({ bannerPosX: 50, bannerPosY: 50, bannerZoom: 100 })
+                            }
+                            className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+                          >
+                            Centralizar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateDraft({ bannerUrl: '' })}
+                            className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 cursor-pointer"
+                          >
+                            Limpar foto
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-slate-400">
+                        Arraste direto na capa ao lado ou ajuste pelos controles abaixo:
+                      </p>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-300 mb-1">
+                          <span>Posição vertical (subir / descer)</span>
+                          <span className="font-mono text-slate-400">{normalized.bannerPosY}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label="Posição vertical da capa"
+                          min={0}
+                          max={100}
+                          value={normalized.bannerPosY}
+                          onChange={(e) =>
+                            updateDraft({ bannerPosY: Number(e.target.value) })
+                          }
+                          className="w-full cursor-pointer"
+                          style={{ accentColor: accent.hex }}
+                        />
+                        <div className="mt-1 grid grid-cols-3 gap-1.5">
+                          {[
+                            { label: 'Topo', val: 0 },
+                            { label: 'Centro', val: 50 },
+                            { label: 'Base', val: 100 },
+                          ].map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => updateDraft({ bannerPosY: preset.val })}
+                              className="rounded-lg border border-slate-700/80 bg-slate-950/60 py-1 text-[10px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-300 mb-1">
+                          <span>Posição horizontal</span>
+                          <span className="font-mono text-slate-400">{normalized.bannerPosX}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label="Posição horizontal da capa"
+                          min={0}
+                          max={100}
+                          value={normalized.bannerPosX}
+                          onChange={(e) =>
+                            updateDraft({ bannerPosX: Number(e.target.value) })
+                          }
+                          className="w-full cursor-pointer"
+                          style={{ accentColor: accent.hex }}
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-300 mb-1">
+                          <span>Zoom da foto</span>
+                          <span className="font-mono text-slate-400">{normalized.bannerZoom}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          aria-label="Zoom da capa"
+                          min={100}
+                          max={160}
+                          value={normalized.bannerZoom}
+                          onChange={(e) =>
+                            updateDraft({ bannerZoom: Number(e.target.value) })
+                          }
+                          className="w-full cursor-pointer"
+                          style={{ accentColor: accent.hex }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}

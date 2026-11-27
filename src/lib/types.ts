@@ -94,6 +94,9 @@ export interface MemberTheme {
   customAccentHex?: string;
   banner: BannerPresetId;
   bannerUrl: string;
+  bannerPosX?: number;
+  bannerPosY?: number;
+  bannerZoom?: number;
   backgroundPattern?: BackgroundPatternId;
   font?: FontStyleId;
   cardStyle: CardStyleId;

@@ -137,6 +137,16 @@ function sanitizeCustomHex(value: unknown, fallback: string): string {
   return /^#[0-9a-f]{6}$/.test(trimmed) ? trimmed : '';
 }
 
+function sanitizeClampedInt(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 export function sanitizeTheme(
   input: Partial<MemberTheme> | undefined,
   fallback: MemberTheme,
@@ -163,6 +173,9 @@ export function sanitizeTheme(
       input.bannerUrl !== undefined
         ? sanitizeHttpOrDataUrl(input.bannerUrl, 320_000)
         : fallback.bannerUrl,
+    bannerPosX: sanitizeClampedInt(input.bannerPosX, 0, 100, fallback.bannerPosX ?? 50),
+    bannerPosY: sanitizeClampedInt(input.bannerPosY, 0, 100, fallback.bannerPosY ?? 50),
+    bannerZoom: sanitizeClampedInt(input.bannerZoom, 100, 160, fallback.bannerZoom ?? 100),
     backgroundPattern:
       typeof input.backgroundPattern === 'string' &&
       VALID_BG_PATTERNS.has(input.backgroundPattern)

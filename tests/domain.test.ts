@@ -328,4 +328,17 @@ test('Personalização valida novos temas, cor livre HEX, contraste automático 
   assert.equal(getMemberPreposition('rafael'), 'do');
   assert.equal(getMemberPreposition('amanda'), 'da');
   assert.equal(getMemberPreposition('monique'), 'da');
+
+  // Posição e zoom da capa: valores válidos e clamp fora do intervalo
+  assert.equal(baseFallback.bannerPosX, 50);
+  assert.equal(baseFallback.bannerPosY, 50);
+  assert.equal(baseFallback.bannerZoom, 100);
+
+  const clampedBanner = sanitizeTheme(
+    { bannerPosX: -10, bannerPosY: 82, bannerZoom: 250 },
+    baseFallback,
+  );
+  assert.equal(clampedBanner.bannerPosX, 0);
+  assert.equal(clampedBanner.bannerPosY, 82);
+  assert.equal(clampedBanner.bannerZoom, 160);
 });

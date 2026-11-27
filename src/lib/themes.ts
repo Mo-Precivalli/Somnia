@@ -555,6 +555,11 @@ export function resolveThemeAccent(theme: Pick<MemberTheme, 'accent' | 'customAc
   };
 }
 
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 export function normalizeMemberTheme(
   raw: Partial<MemberTheme> | undefined,
 ): Required<MemberTheme> {
@@ -567,6 +572,9 @@ export function normalizeMemberTheme(
         : '',
     banner: raw?.banner && raw.banner in BANNERS ? raw.banner : 'constelacao',
     bannerUrl: raw?.bannerUrl ?? '',
+    bannerPosX: clampInt(raw?.bannerPosX, 0, 100, 50),
+    bannerPosY: clampInt(raw?.bannerPosY, 0, 100, 50),
+    bannerZoom: clampInt(raw?.bannerZoom, 100, 160, 100),
     backgroundPattern:
       raw?.backgroundPattern && raw.backgroundPattern in BACKGROUND_PATTERNS
         ? raw.backgroundPattern

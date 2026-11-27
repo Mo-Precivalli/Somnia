@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Archive,
   BookmarkCheck,
@@ -305,6 +305,13 @@ export function MemberSpace({
     }
   };
 
+  const bannerDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
   return (
     <div
       className={`min-h-[calc(100vh-64px)] transition-all duration-300 ${
@@ -321,10 +328,43 @@ export function MemberSpace({
         {/* Cabeçalho simétrico do cantinho */}
         <section className={`overflow-hidden ${cardRadiusClass}`} style={cardSurfaceStyle()}>
           <div
-            className="h-32 sm:h-44 w-full relative bg-cover bg-center"
+            onPointerDown={(event) => {
+              if (!customizeOpen || !activeTheme.bannerUrl) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              bannerDragRef.current = {
+                startX: event.clientX,
+                startY: event.clientY,
+                origX: activeTheme.bannerPosX,
+                origY: activeTheme.bannerPosY,
+              };
+            }}
+            onPointerMove={(event) => {
+              const drag = bannerDragRef.current;
+              if (!drag || !customizeOpen || !activeTheme.bannerUrl) return;
+              const dx = event.clientX - drag.startX;
+              const dy = event.clientY - drag.startY;
+              const nextX = Math.min(100, Math.max(0, Math.round(drag.origX - (dx / 240) * 100)));
+              const nextY = Math.min(100, Math.max(0, Math.round(drag.origY - (dy / 140) * 100)));
+              setDraftTheme((prev) => ({
+                ...normalizeMemberTheme(prev),
+                bannerPosX: nextX,
+                bannerPosY: nextY,
+              }));
+            }}
+            onPointerUp={() => {
+              bannerDragRef.current = null;
+            }}
+            onPointerCancel={() => {
+              bannerDragRef.current = null;
+            }}
+            className={`h-32 sm:h-44 w-full relative overflow-hidden ${
+              customizeOpen && activeTheme.bannerUrl
+                ? 'touch-none cursor-grab active:cursor-grabbing'
+                : ''
+            }`}
             style={
               activeTheme.bannerUrl
-                ? { backgroundImage: `url("${activeTheme.bannerUrl}")` }
+                ? undefined
                 : {
                     backgroundImage: bannerPreset.buildBackground(
                       accent.hex,
@@ -334,13 +374,31 @@ export function MemberSpace({
                   }
             }
           >
+            {activeTheme.bannerUrl && (
+              <img
+                src={activeTheme.bannerUrl}
+                alt={`Capa do cantinho ${getMemberPreposition(owner.id)} ${owner.name}`}
+                draggable={false}
+                className="h-full w-full object-cover select-none pointer-events-none"
+                style={{
+                  objectPosition: `${activeTheme.bannerPosX}% ${activeTheme.bannerPosY}%`,
+                  transform: `scale(${activeTheme.bannerZoom / 100})`,
+                  transformOrigin: `${activeTheme.bannerPosX}% ${activeTheme.bannerPosY}%`,
+                }}
+              />
+            )}
             <div
-              className="absolute inset-0"
+              className="absolute inset-0 pointer-events-none"
               style={{
                 background:
                   'linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.38) 100%)',
               }}
             />
+            {customizeOpen && activeTheme.bannerUrl && (
+              <span className="pointer-events-none absolute right-3 top-3 rounded-full border border-white/20 bg-slate-950/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                ↕ Arraste para ajustar a capa
+              </span>
+            )}
           </div>
 
           <div className="px-5 pb-5 sm:px-7 sm:pb-6">
