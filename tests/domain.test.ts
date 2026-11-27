@@ -20,6 +20,7 @@ import {
   formatPriceLabel,
   getContrastTextColor,
   getDaysUntilBirthday,
+  getMemberPreposition,
   getStoreNameFromUrl,
   normalizeMemberTheme,
   parsePriceForSort,
@@ -317,4 +318,10 @@ test('Personalização valida novos temas, cor livre HEX, contraste automático 
 
   assert.equal(getContrastTextColor('#facc15'), '#0f172a');
   assert.equal(getContrastTextColor('#4f46e5'), '#ffffff');
+
+  assert.equal(getMemberPreposition('thiago'), 'do');
+  assert.equal(getMemberPreposition('lucas'), 'do');
+  assert.equal(getMemberPreposition('rafael'), 'do');
+  assert.equal(getMemberPreposition('amanda'), 'da');
+  assert.equal(getMemberPreposition('monique'), 'da');
 });

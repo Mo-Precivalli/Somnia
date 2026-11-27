@@ -7,9 +7,14 @@ import type {
   FontStyleId,
   GridDensityId,
   ItemPriority,
+  MemberId,
   MemberTheme,
   ThemePaletteId,
 } from './types';
+
+export function getMemberPreposition(memberId: MemberId): 'do' | 'da' {
+  return memberId === 'amanda' || memberId === 'monique' ? 'da' : 'do';
+}
 
 export interface PaletteTokens {
   id: ThemePaletteId;

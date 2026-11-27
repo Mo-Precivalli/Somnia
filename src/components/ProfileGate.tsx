@@ -5,6 +5,7 @@ import { Delete, KeyRound, Lock, Sparkles, X } from 'lucide-react';
 import {
   formatBirthdayShort,
   getDaysUntilBirthday,
+  getMemberPreposition,
   PALETTES,
   resolveThemeAccent,
 } from '@/lib/themes';
@@ -211,7 +212,7 @@ export function ProfileGate({ members, onAuthenticated }: ProfileGateProps) {
               <h3 id="pin-dialog-title" className="mt-3 text-xl font-bold text-white">
                 {selectedMember.hasPin
                   ? `Olá, ${selectedMember.name}!`
-                  : `Criar PIN de ${selectedMember.name}`}
+                  : `Criar PIN ${getMemberPreposition(selectedMember.id)} ${selectedMember.name}`}
               </h3>
               <p className="mt-1 text-xs text-slate-400">
                 {selectedMember.hasPin

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { PALETTES, resolveThemeAccent } from '@/lib/themes';
+import { getMemberPreposition, PALETTES, resolveThemeAccent } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
 interface MemberAvatarProps {
@@ -37,7 +37,7 @@ export function MemberAvatar({
       {showImage ? (
         <img
           src={member.avatarUrl}
-          alt={`Avatar de ${member.name}`}
+          alt={`Avatar ${getMemberPreposition(member.id)} ${member.name}`}
           className="h-full w-full object-cover"
           onError={() => setImgFailed(true)}
         />

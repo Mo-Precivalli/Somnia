@@ -30,6 +30,7 @@ import {
   FONT_STYLES,
   formatBirthdayShort,
   getDaysUntilBirthday,
+  getMemberPreposition,
   getStoreNameFromUrl,
   GRID_DENSITY_META,
   normalizeMemberTheme,
@@ -346,7 +347,7 @@ export function MemberSpace({
                 <div className="pt-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                      Cantinho de {owner.name}
+                      Cantinho {getMemberPreposition(owner.id)} {owner.name}
                     </h1>
                     {isOwner && (
                       <span
