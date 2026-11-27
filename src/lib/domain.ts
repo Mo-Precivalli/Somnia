@@ -304,8 +304,11 @@ export function toPublicMember(member: MemberRecord): PublicMember {
     avatarEmoji: member.avatarEmoji,
     clothingSize: member.clothingSize,
     shoeSize: member.shoeSize,
+    sizingDetails: member.sizingDetails ?? '',
     favoriteThings: member.favoriteThings,
     avoidThings: member.avoidThings,
+    quickTreats: member.quickTreats ?? '',
+    favoriteUniverses: member.favoriteUniverses ?? '',
     theme: member.theme,
     updatedAt: member.updatedAt,
   };

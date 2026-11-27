@@ -33,8 +33,11 @@ export function PersonalInfoModal({
   const [avatarUrl, setAvatarUrl] = useState(member.avatarUrl);
   const [clothingSize, setClothingSize] = useState(member.clothingSize);
   const [shoeSize, setShoeSize] = useState(member.shoeSize);
+  const [sizingDetails, setSizingDetails] = useState(member.sizingDetails);
   const [favoriteThings, setFavoriteThings] = useState(member.favoriteThings);
   const [avoidThings, setAvoidThings] = useState(member.avoidThings);
+  const [quickTreats, setQuickTreats] = useState(member.quickTreats);
+  const [favoriteUniverses, setFavoriteUniverses] = useState(member.favoriteUniverses);
 
   // Troca opcional de PIN
   const [currentPin, setCurrentPin] = useState('');
@@ -100,8 +103,11 @@ export function PersonalInfoModal({
           avatarUrl: avatarUrl.trim(),
           clothingSize: clothingSize.trim(),
           shoeSize: shoeSize.trim(),
+          sizingDetails: sizingDetails.trim(),
           favoriteThings: favoriteThings.trim(),
           avoidThings: avoidThings.trim(),
+          quickTreats: quickTreats.trim(),
+          favoriteUniverses: favoriteUniverses.trim(),
         }),
       });
 
@@ -235,32 +241,76 @@ export function PersonalInfoModal({
             </div>
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+              Detalhes de medidas e acessórios (opcional)
+            </label>
+            <input
+              type="text"
+              maxLength={140}
+              value={sizingDetails}
+              onChange={(e) => setSizingDetails(e.target.value)}
+              placeholder="Ex: Camiseta larga/unissex, anel aro 16, prefiro bijuteria prata"
+              className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Curto muito (cores, sabores, temas)
+                Curto muito (separe por vírgula)
               </label>
               <input
                 type="text"
-                maxLength={90}
+                maxLength={120}
                 value={favoriteThings}
                 onChange={(e) => setFavoriteThings(e.target.value)}
-                placeholder="Ex: Preto, café especial, LEGO"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400"
+                placeholder="Ex: Lilás, Azul claro, Gatos"
+                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
               />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Melhor evitar / alergias
+                Melhor evitar / alergias (vírgula)
               </label>
               <input
                 type="text"
-                maxLength={90}
+                maxLength={120}
                 value={avoidThings}
                 onChange={(e) => setAvoidThings(e.target.value)}
-                placeholder="Ex: Perfumes doces, amendoim"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400"
+                placeholder="Ex: Cor rosa, perfume doce"
+                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Mimos coringas · Não tem erro (vírgula)
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={quickTreats}
+                onChange={(e) => setQuickTreats(e.target.value)}
+                placeholder="Ex: Chocolate amargo, Café especial, Vale Steam"
+                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Coleções, jogos e universos (vírgula)
+              </label>
+              <input
+                type="text"
+                maxLength={140}
+                value={favoriteUniverses}
+                onChange={(e) => setFavoriteUniverses(e.target.value)}
+                placeholder="Ex: Studio Ghibli, FFXIV, Zelda, Livros"
+                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
               />
             </div>
           </div>

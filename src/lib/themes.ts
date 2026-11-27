@@ -696,3 +696,38 @@ export function getStoreNameFromUrl(rawUrl: string): string {
     return 'loja';
   }
 }
+
+/**
+ * Converte listas separadas por vírgula ou ponto-e-vírgula em tags visuais limpas.
+ */
+export function parseCommaTags(raw: string): string[] {
+  if (!raw.trim()) return [];
+  return raw
+    .split(/[,;]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Formata o tempo relativo de atualização do cantinho em português amigável.
+ */
+export function formatRelativeUpdatedAt(
+  isoTimestamp: string,
+  nowMs: number = Date.now(),
+): string {
+  const parsed = Date.parse(isoTimestamp);
+  if (Number.isNaN(parsed)) return 'Atualizado recentemente';
+
+  const diffDays = Math.max(0, Math.floor((nowMs - parsed) / 86_400_000));
+  if (diffDays === 0) return 'Atualizado hoje';
+  if (diffDays === 1) return 'Atualizado ontem';
+  if (diffDays < 7) return `Atualizado há ${diffDays} dias`;
+
+  const weeks = Math.floor(diffDays / 7);
+  if (diffDays < 30) {
+    return weeks === 1 ? 'Atualizado há 1 semana' : `Atualizado há ${weeks} semanas`;
+  }
+
+  const months = Math.max(1, Math.floor(diffDays / 30));
+  return months === 1 ? 'Atualizado há 1 mês' : `Atualizado há ${months} meses`;
+}

@@ -49,8 +49,11 @@ export async function PATCH(
       avatarEmoji?: unknown;
       clothingSize?: unknown;
       shoeSize?: unknown;
+      sizingDetails?: unknown;
       favoriteThings?: unknown;
       avoidThings?: unknown;
+      quickTreats?: unknown;
+      favoriteUniverses?: unknown;
       theme?: Partial<MemberTheme>;
     };
 
@@ -86,14 +89,26 @@ export async function PATCH(
           : existing.clothingSize,
       shoeSize:
         body.shoeSize !== undefined ? sanitizeText(body.shoeSize, 16) : existing.shoeSize,
+      sizingDetails:
+        body.sizingDetails !== undefined
+          ? sanitizeText(body.sizingDetails, 140)
+          : existing.sizingDetails,
       favoriteThings:
         body.favoriteThings !== undefined
-          ? sanitizeText(body.favoriteThings, 90)
+          ? sanitizeText(body.favoriteThings, 120)
           : existing.favoriteThings,
       avoidThings:
         body.avoidThings !== undefined
-          ? sanitizeText(body.avoidThings, 90)
+          ? sanitizeText(body.avoidThings, 120)
           : existing.avoidThings,
+      quickTreats:
+        body.quickTreats !== undefined
+          ? sanitizeText(body.quickTreats, 140)
+          : existing.quickTreats,
+      favoriteUniverses:
+        body.favoriteUniverses !== undefined
+          ? sanitizeText(body.favoriteUniverses, 140)
+          : existing.favoriteUniverses,
       theme: sanitizeTheme(body.theme, existing.theme),
       updatedAt: new Date().toISOString(),
     });

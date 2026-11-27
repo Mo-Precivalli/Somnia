@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   formatBirthdayShort,
+  formatRelativeUpdatedAt,
   getDaysUntilBirthday,
   PALETTES,
   resolveThemeAccent,
@@ -300,6 +301,11 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
                   member.birthdayDay,
                   member.birthdayMonth,
                 );
+                const daysLeft = getDaysUntilBirthday(
+                  member.birthdayDay,
+                  member.birthdayMonth,
+                );
+                const updatedText = formatRelativeUpdatedAt(member.updatedAt);
 
                 return (
                   <button
@@ -337,14 +343,23 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
                                 </span>
                               )}
                             </div>
-                            <p
-                              className="text-xs mt-0.5"
-                              style={{ color: palette.textSecondary }}
-                            >
-                              {birthdayShort
-                                ? `🎂 Aniversário ${birthdayShort}`
-                                : 'Sem data de aniversário'}
-                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                              <span style={{ color: palette.textSecondary }}>
+                                {birthdayShort ? `🎂 ${birthdayShort}` : 'Sem aniversário'}
+                              </span>
+                              {daysLeft !== null && (
+                                <span
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                                  style={{
+                                    backgroundColor: accent.softHex,
+                                    color: accent.hex,
+                                    border: `1px solid ${accent.hex}55`,
+                                  }}
+                                >
+                                  {daysLeft === 0 ? '🎉 É hoje!' : `🎉 ${daysLeft}d`}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
 
@@ -368,18 +383,22 @@ export function SomniaApp({ initialState }: SomniaAppProps) {
                     </div>
 
                     <div
-                      className="mt-4 pt-3.5 border-t flex items-center justify-between text-xs font-semibold"
+                      className="mt-4 pt-3.5 border-t flex items-center justify-between gap-2 text-xs font-semibold"
                       style={{ borderColor: palette.borderColor }}
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <Gift className="h-3.5 w-3.5" style={{ color: accent.hex }} />
-                        {activeCount} {activeCount === 1 ? 'item na vitrine' : 'itens na vitrine'}
+                        {activeCount} {activeCount === 1 ? 'desejo' : 'desejos'}
                       </span>
-                      {!isMe && archivedCount > 0 && (
-                        <span style={{ color: palette.textSecondary }}>
-                          {archivedCount} garantido{archivedCount > 1 ? 's' : ''}
-                        </span>
-                      )}
+                      <span
+                        className="text-[11px] font-medium truncate"
+                        style={{ color: palette.textSecondary }}
+                      >
+                        {!isMe && archivedCount > 0
+                          ? `${archivedCount} garantido${archivedCount > 1 ? 's' : ''} · `
+                          : ''}
+                        {updatedText}
+                      </span>
                     </div>
                   </button>
                 );

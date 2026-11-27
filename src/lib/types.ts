@@ -115,8 +115,11 @@ export interface MemberRecord {
   avatarEmoji: string;
   clothingSize: string;
   shoeSize: string;
+  sizingDetails: string;
   favoriteThings: string;
   avoidThings: string;
+  quickTreats: string;
+  favoriteUniverses: string;
   theme: MemberTheme;
   updatedAt: string;
 }
@@ -132,8 +135,11 @@ export interface PublicMember {
   avatarEmoji: string;
   clothingSize: string;
   shoeSize: string;
+  sizingDetails: string;
   favoriteThings: string;
   avoidThings: string;
+  quickTreats: string;
+  favoriteUniverses: string;
   theme: MemberTheme;
   updatedAt: string;
 }

@@ -12,8 +12,11 @@ create table if not exists public.somnia_members (
   avatar_emoji text not null default '✨',
   clothing_size text not null default '',
   shoe_size text not null default '',
+  sizing_details text not null default '',
   favorite_things text not null default '',
   avoid_things text not null default '',
+  quick_treats text not null default '',
+  favorite_universes text not null default '',
   theme jsonb not null default '{"palette":"noite-astral","accent":"indigo","banner":"constelacao","bannerUrl":"","cardStyle":"vidro"}'::jsonb,
   updated_at timestamptz not null default now()
 );

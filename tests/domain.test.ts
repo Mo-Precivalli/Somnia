@@ -18,11 +18,13 @@ import {
 } from '../src/lib/link-preview-utils.ts';
 import {
   formatPriceLabel,
+  formatRelativeUpdatedAt,
   getContrastTextColor,
   getDaysUntilBirthday,
   getMemberPreposition,
   getStoreNameFromUrl,
   normalizeMemberTheme,
+  parseCommaTags,
   parsePriceForSort,
 } from '../src/lib/themes.ts';
 import type { MemberRecord, SomniaDatabase, WishlistItemRecord } from '../src/lib/types.ts';
@@ -341,4 +343,25 @@ test('Personalização valida novos temas, cor livre HEX, contraste automático 
   assert.equal(clampedBanner.bannerPosX, 0);
   assert.equal(clampedBanner.bannerPosY, 82);
   assert.equal(clampedBanner.bannerZoom, 160);
+});
+
+test('parseCommaTags e formatRelativeUpdatedAt formatam tags e datas relativas corretamente', () => {
+  assert.deepEqual(parseCommaTags(' Lilás, Azul claro ; Gatos , '), [
+    'Lilás',
+    'Azul claro',
+    'Gatos',
+  ]);
+  assert.deepEqual(parseCommaTags('   '), []);
+
+  const refNow = Date.parse('2026-11-27T18:00:00.000Z');
+  assert.equal(formatRelativeUpdatedAt('2026-11-27T12:00:00.000Z', refNow), 'Atualizado hoje');
+  assert.equal(formatRelativeUpdatedAt('2026-11-26T12:00:00.000Z', refNow), 'Atualizado ontem');
+  assert.equal(
+    formatRelativeUpdatedAt('2026-11-24T12:00:00.000Z', refNow),
+    'Atualizado há 3 dias',
+  );
+  assert.equal(
+    formatRelativeUpdatedAt('2026-11-18T12:00:00.000Z', refNow),
+    'Atualizado há 1 semana',
+  );
 });

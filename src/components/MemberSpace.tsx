@@ -7,8 +7,12 @@ import {
   Cake,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   ExternalLink,
   Eye,
+  EyeOff,
   Gift,
   Lock,
   MessageSquareHeart,
@@ -29,12 +33,14 @@ import {
   CARD_RADIUS_META,
   FONT_STYLES,
   formatBirthdayShort,
+  formatRelativeUpdatedAt,
   getDaysUntilBirthday,
   getMemberPreposition,
   getStoreNameFromUrl,
   GRID_DENSITY_META,
   normalizeMemberTheme,
   PALETTES,
+  parseCommaTags,
   parsePriceForSort,
   PRIORITY_META,
   resolveThemeAccent,
@@ -116,6 +122,9 @@ export function MemberSpace({
   onRefresh,
 }: MemberSpaceProps) {
   const isOwner = viewerId === owner.id;
+  const [previewAsVisitor, setPreviewAsVisitor] = useState(false);
+  const effectiveIsOwner = isOwner && !previewAsVisitor;
+  const [sizingExpanded, setSizingExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'vitrine' | 'arquivo'>('vitrine');
   const [priorityFilter, setPriorityFilter] = useState<'todas' | ItemPriority>('todas');
   const [sortMode, setSortMode] = useState<SortMode>('recentes');
@@ -199,12 +208,49 @@ export function MemberSpace({
   const birthdayShort = formatBirthdayShort(owner.birthdayDay, owner.birthdayMonth);
   const daysUntilBirthday = getDaysUntilBirthday(owner.birthdayDay, owner.birthdayMonth);
 
-  const infoChips = [
-    owner.clothingSize ? { label: 'Roupa', value: owner.clothingSize } : null,
-    owner.shoeSize ? { label: 'Calçado', value: owner.shoeSize } : null,
-    owner.favoriteThings ? { label: 'Curte', value: owner.favoriteThings } : null,
-    owner.avoidThings ? { label: 'Evitar', value: owner.avoidThings } : null,
-  ].filter((chip): chip is { label: string; value: string } => Boolean(chip));
+  const priorityCount = useMemo(
+    () =>
+      vitrineItems.filter((i) => i.priority === 'sonho' || i.priority === 'quero_muito')
+        .length,
+    [vitrineItems],
+  );
+
+  // Usa apenas a atualização do próprio dono + criação dos itens da vitrine (sem vazar spoilers)
+  const lastUpdatedText = useMemo(() => {
+    const timestamps = [owner.updatedAt, ...vitrineItems.map((i) => i.createdAt)]
+      .map((iso) => Date.parse(iso))
+      .filter((ms) => !Number.isNaN(ms));
+    const latestMs = timestamps.length > 0 ? Math.max(...timestamps) : Date.parse(owner.updatedAt);
+    return formatRelativeUpdatedAt(new Date(latestMs).toISOString());
+  }, [owner.updatedAt, vitrineItems]);
+
+  const hasSizingBlock = Boolean(
+    owner.clothingSize || owner.shoeSize || owner.sizingDetails,
+  );
+  const favoriteTags = useMemo(
+    () => parseCommaTags(owner.favoriteThings),
+    [owner.favoriteThings],
+  );
+  const avoidTags = useMemo(() => parseCommaTags(owner.avoidThings), [owner.avoidThings]);
+  const treatTags = useMemo(() => parseCommaTags(owner.quickTreats), [owner.quickTreats]);
+  const universeTags = useMemo(
+    () => parseCommaTags(owner.favoriteUniverses),
+    [owner.favoriteUniverses],
+  );
+
+  const bentoCardStyle: React.CSSProperties = palette.isDark
+    ? {
+        backgroundColor: 'rgba(255, 255, 255, 0.055)',
+        border: '1px solid rgba(255, 255, 255, 0.11)',
+        boxShadow:
+          'inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 22px -14px rgba(0, 0, 0, 0.5)',
+      }
+    : {
+        backgroundColor: palette.surfaceMutedBg,
+        border: `1px solid ${palette.borderColor}`,
+        boxShadow:
+          'inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 6px 14px -10px rgba(15, 23, 42, 0.14)',
+      };
 
   const cardSurfaceStyle = (): React.CSSProperties => {
     if (activeTheme.cardStyle === 'solido') {
@@ -245,6 +291,12 @@ export function MemberSpace({
       | 'owner_received',
     secretNote?: string,
   ): Promise<boolean> => {
+    if (previewAsVisitor && action !== 'owner_received') {
+      setFeedback(
+        'Modo visitante ativo: os botões de reserva, vaquinha e compra ficam só de demonstração nesta prévia.',
+      );
+      return false;
+    }
     setBusyItemId(itemId);
     setFeedback('');
     try {
@@ -279,6 +331,12 @@ export function MemberSpace({
   };
 
   const handleFriendPurchase = async (item: PublicWishlistItem) => {
+    if (previewAsVisitor) {
+      setFeedback(
+        'Modo visitante ativo: os botões de reserva, vaquinha e compra ficam só de demonstração nesta prévia.',
+      );
+      return;
+    }
     const confirmed = window.confirm(
       `Confirmar que você comprou "${item.title}"? Ele irá para o arquivo de 60 dias sem ${owner.name} ver.`,
     );
@@ -325,6 +383,39 @@ export function MemberSpace({
       }}
     >
       <div className="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
+        {previewAsVisitor && (
+          <div
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs font-semibold"
+            style={{
+              backgroundColor: accent.softHex,
+              border: `1px solid ${accent.hex}88`,
+              color: palette.textPrimary,
+            }}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Eye className="h-4 w-4 shrink-0" style={{ color: accent.hex }} />
+              <span>
+                Prévia de visitante: é exatamente assim que seus amigos veem o seu cantinho.
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewAsVisitor(false);
+                setFeedback('');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold cursor-pointer"
+              style={{
+                backgroundColor: accent.hex,
+                color: accent.contrastText,
+              }}
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              Sair da prévia
+            </button>
+          </div>
+        )}
+
         {/* Cabeçalho simétrico do cantinho */}
         <section className={`overflow-hidden ${cardRadiusClass}`} style={cardSurfaceStyle()}>
           <div
@@ -402,20 +493,20 @@ export function MemberSpace({
           </div>
 
           <div className="px-5 pb-5 sm:px-7 sm:pb-6">
-            <div className="-mt-10 sm:-mt-12 relative flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="flex items-end gap-4">
+            <div className="-mt-10 sm:-mt-12 relative flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div className="flex items-start sm:items-end gap-4 min-w-0">
                 <MemberAvatar
                   member={{ ...owner, theme: activeTheme }}
                   sizeClass="h-20 w-20 sm:h-24 sm:w-24"
                   textSizeClass="text-3xl sm:text-4xl"
                   ringColor={accent.hex}
                 />
-                <div className="pt-2">
+                <div className="pt-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
                       Cantinho {getMemberPreposition(owner.id)} {owner.name}
                     </h1>
-                    {isOwner && (
+                    {effectiveIsOwner && (
                       <span
                         className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
                         style={{
@@ -428,30 +519,85 @@ export function MemberSpace({
                     )}
                   </div>
 
-                  {birthdayShort && (
-                    <div
-                      className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold"
+                  {/* Faixa de status vivo: aniversário festivo + resumo da vitrine + atualizado */}
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    {birthdayShort && (
+                      <span
+                        className="inline-flex items-center gap-1.5 font-semibold"
+                        style={{ color: palette.textSecondary }}
+                      >
+                        <Cake className="h-3.5 w-3.5" style={{ color: accent.hex }} />
+                        <span>{birthdayShort}</span>
+                      </span>
+                    )}
+
+                    {daysUntilBirthday !== null && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        style={{
+                          backgroundColor: accent.softHex,
+                          color: accent.hex,
+                          border: `1px solid ${accent.hex}88`,
+                          boxShadow: `0 0 16px -6px ${accent.hex}`,
+                        }}
+                      >
+                        {daysUntilBirthday === 0
+                          ? '🎉 É hoje!'
+                          : `🎉 Faltam ${daysUntilBirthday} dias`}
+                      </span>
+                    )}
+
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: palette.isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : palette.surfaceMutedBg,
+                        border: `1px solid ${palette.borderColor}`,
+                        color: palette.textPrimary,
+                      }}
+                    >
+                      <span>
+                        ✨ {vitrineItems.length}{' '}
+                        {vitrineItems.length === 1 ? 'desejo' : 'desejos'}
+                      </span>
+                      {priorityCount > 0 && (
+                        <>
+                          <span style={{ color: palette.textSecondary }}>·</span>
+                          <span>
+                            💜 {priorityCount}{' '}
+                            {priorityCount === 1 ? 'prioridade' : 'prioridades'}
+                          </span>
+                        </>
+                      )}
+                    </span>
+
+                    <span
+                      className="inline-flex items-center gap-1 text-[11px] font-medium"
                       style={{ color: palette.textSecondary }}
                     >
-                      <Cake className="h-3.5 w-3.5" style={{ color: accent.hex }} />
-                      <span>Aniversário: {birthdayShort}</span>
-                      {daysUntilBirthday === 0 ? (
-                        <span
-                          className="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                          style={{ backgroundColor: accent.hex, color: accent.contrastText }}
-                        >
-                          É hoje! 🎉
-                        </span>
-                      ) : daysUntilBirthday !== null ? (
-                        <span>· faltam {daysUntilBirthday} dias</span>
-                      ) : null}
-                    </div>
+                      <Clock className="h-3 w-3" />
+                      {lastUpdatedText}
+                    </span>
+                  </div>
+
+                  {/* Bio aproximada do bloco do nome, estilo citação */}
+                  {owner.bio && (
+                    <p
+                      className="mt-3 border-l-2 pl-3 text-sm leading-relaxed max-w-2xl"
+                      style={{
+                        borderColor: accent.hex,
+                        color: palette.textSecondary,
+                      }}
+                    >
+                      {owner.bio}
+                    </p>
                   )}
                 </div>
               </div>
 
-              {isOwner && (
-                <div className="flex flex-wrap items-center gap-2">
+              {effectiveIsOwner && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setInfoModalOpen(true)}
@@ -483,6 +629,20 @@ export function MemberSpace({
                   </button>
                   <button
                     type="button"
+                    onClick={() => setPreviewAsVisitor(true)}
+                    title="Visualizar seu perfil exatamente como seus amigos veem"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer"
+                    style={{
+                      backgroundColor: palette.surfaceMutedBg,
+                      color: palette.textPrimary,
+                      border: `1px solid ${palette.borderColor}`,
+                    }}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Ver como visitante
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setEditingItem(null);
                       setItemModalOpen(true);
@@ -500,46 +660,221 @@ export function MemberSpace({
               )}
             </div>
 
-            {owner.bio && (
-              <p
-                className="mt-4 text-sm leading-relaxed max-w-3xl"
-                style={{ color: palette.textSecondary }}
-              >
-                {owner.bio}
-              </p>
-            )}
-
-            {infoChips.length > 0 && (
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {infoChips.map((chip) => (
-                  <div
-                    key={chip.label}
-                    title={chip.value}
-                    className="group relative rounded-2xl px-3.5 py-2.5"
-                    style={{
-                      backgroundColor: palette.surfaceMutedBg,
-                      border: `1px solid ${palette.borderColor}`,
-                    }}
-                  >
-                    <span
-                      className="block text-[10px] font-bold uppercase tracking-wider"
-                      style={{ color: accent.hex }}
-                    >
-                      {chip.label}
-                    </span>
-                    <span className="mt-0.5 block text-xs font-semibold leading-snug line-clamp-2 break-words">
-                      {chip.value}
-                    </span>
-                    {chip.value.length > 36 && (
+            {/* Bento Grid proporcional de preferências e medidas */}
+            {(hasSizingBlock ||
+              favoriteTags.length > 0 ||
+              avoidTags.length > 0 ||
+              treatTags.length > 0 ||
+              universeTags.length > 0) && (
+              <div className="mt-5 space-y-3">
+                {(hasSizingBlock || favoriteTags.length > 0 || avoidTags.length > 0) && (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                    {hasSizingBlock && (
                       <div
-                        role="tooltip"
-                        className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 transition-opacity duration-150 absolute left-0 right-0 bottom-full mb-1.5 z-30 rounded-xl border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs font-medium text-slate-100 shadow-xl break-words"
+                        className={`${
+                          favoriteTags.length > 0 && avoidTags.length > 0
+                            ? 'md:col-span-3'
+                            : favoriteTags.length > 0 || avoidTags.length > 0
+                              ? 'md:col-span-4'
+                              : 'md:col-span-12'
+                        } rounded-2xl px-4 py-3`}
+                        style={bentoCardStyle}
                       >
-                        {chip.value}
+                        <span
+                          className="block text-[10px] font-bold uppercase tracking-wider mb-2"
+                          style={{ color: accent.hex }}
+                        >
+                          Medidas
+                        </span>
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                          {owner.clothingSize && (
+                            <div>
+                              <span
+                                className="block text-[10px] uppercase"
+                                style={{ color: palette.textSecondary }}
+                              >
+                                Roupa
+                              </span>
+                              <span className="text-sm font-extrabold">{owner.clothingSize}</span>
+                            </div>
+                          )}
+                          {owner.shoeSize && (
+                            <div>
+                              <span
+                                className="block text-[10px] uppercase"
+                                style={{ color: palette.textSecondary }}
+                              >
+                                Calçado
+                              </span>
+                              <span className="text-sm font-extrabold">{owner.shoeSize}</span>
+                            </div>
+                          )}
+                        </div>
+                        {owner.sizingDetails && (
+                          <div className="mt-2 pt-2 border-t" style={{ borderColor: palette.borderColor }}>
+                            <button
+                              type="button"
+                              onClick={() => setSizingExpanded((v) => !v)}
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer hover:underline"
+                              style={{ color: accent.hex }}
+                            >
+                              {sizingExpanded ? (
+                                <>
+                                  <ChevronUp className="h-3.5 w-3.5" />
+                                  Ocultar detalhes
+                                </>
+                              ) : (
+                                <>
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                  Detalhes de medidas
+                                </>
+                              )}
+                            </button>
+                            {sizingExpanded && (
+                              <p
+                                className="mt-1.5 text-xs leading-relaxed"
+                                style={{ color: palette.textSecondary }}
+                              >
+                                {owner.sizingDetails}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {favoriteTags.length > 0 && (
+                      <div
+                        className={`${
+                          hasSizingBlock && avoidTags.length > 0
+                            ? 'md:col-span-5'
+                            : hasSizingBlock
+                              ? 'md:col-span-8'
+                              : avoidTags.length > 0
+                                ? 'md:col-span-6'
+                                : 'md:col-span-12'
+                        } rounded-2xl px-4 py-3`}
+                        style={bentoCardStyle}
+                      >
+                        <span
+                          className="block text-[10px] font-bold uppercase tracking-wider mb-2"
+                          style={{ color: accent.hex }}
+                        >
+                          Curte
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {favoriteTags.map((tag, idx) => (
+                            <span
+                              key={`${tag}-${idx}`}
+                              className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                              style={{
+                                backgroundColor: accent.softHex,
+                                border: `1px solid ${accent.hex}44`,
+                                color: palette.textPrimary,
+                              }}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {avoidTags.length > 0 && (
+                      <div
+                        className={`${
+                          hasSizingBlock && favoriteTags.length > 0
+                            ? 'md:col-span-4'
+                            : hasSizingBlock
+                              ? 'md:col-span-8'
+                              : favoriteTags.length > 0
+                                ? 'md:col-span-6'
+                                : 'md:col-span-12'
+                        } rounded-2xl px-4 py-3`}
+                        style={bentoCardStyle}
+                      >
+                        <span className="block text-[10px] font-bold uppercase tracking-wider mb-2 text-rose-400">
+                          Evitar
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {avoidTags.map((tag, idx) => (
+                            <span
+                              key={`${tag}-${idx}`}
+                              className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                              style={{
+                                backgroundColor: 'rgba(244, 63, 94, 0.14)',
+                                border: '1px solid rgba(244, 63, 94, 0.32)',
+                                color: palette.textPrimary,
+                              }}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
-                ))}
+                )}
+
+                {(treatTags.length > 0 || universeTags.length > 0) && (
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                    {treatTags.length > 0 && (
+                      <div
+                        className={`${
+                          universeTags.length > 0 ? 'md:col-span-6' : 'md:col-span-12'
+                        } rounded-2xl px-4 py-3`}
+                        style={bentoCardStyle}
+                      >
+                        <span className="block text-[10px] font-bold uppercase tracking-wider mb-2 text-amber-400">
+                          Mimos coringas · Não tem erro
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {treatTags.map((tag, idx) => (
+                            <span
+                              key={`${tag}-${idx}`}
+                              className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                              style={{
+                                backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                                border: '1px solid rgba(245, 158, 11, 0.3)',
+                                color: palette.textPrimary,
+                              }}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {universeTags.length > 0 && (
+                      <div
+                        className={`${
+                          treatTags.length > 0 ? 'md:col-span-6' : 'md:col-span-12'
+                        } rounded-2xl px-4 py-3`}
+                        style={bentoCardStyle}
+                      >
+                        <span className="block text-[10px] font-bold uppercase tracking-wider mb-2 text-violet-400">
+                          Coleções, jogos &amp; universos
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {universeTags.map((tag, idx) => (
+                            <span
+                              key={`${tag}-${idx}`}
+                              className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                              style={{
+                                backgroundColor: 'rgba(139, 92, 246, 0.15)',
+                                border: '1px solid rgba(139, 92, 246, 0.32)',
+                                color: palette.textPrimary,
+                              }}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -583,7 +918,7 @@ export function MemberSpace({
           </div>
 
           <p className="text-xs" style={{ color: palette.textSecondary }}>
-            {isOwner
+            {effectiveIsOwner
               ? 'Modo Surpresa ativo: você não vê reservas, recados nem compras dos seus amigos.'
               : `Modo Surpresa: reservas, recados e checks ficam invisíveis para ${owner.name}.`}
           </p>
@@ -676,7 +1011,7 @@ export function MemberSpace({
               {activeTab === 'vitrine'
                 ? priorityFilter !== 'todas'
                   ? 'Nenhum item nessa categoria'
-                  : isOwner
+                  : effectiveIsOwner
                     ? 'Sua vitrine ainda está vazia'
                     : `${owner.name} ainda não adicionou itens disponíveis`
                 : 'Nenhum item esfriando no arquivo'}
@@ -685,12 +1020,12 @@ export function MemberSpace({
               {activeTab === 'vitrine'
                 ? priorityFilter !== 'todas'
                   ? 'Limpe o filtro para ver todos os itens da vitrine.'
-                  : isOwner
+                  : effectiveIsOwner
                     ? 'Adicione links de lojas, fotos e observações para seus amigos acertarem em cheio no próximo presente.'
                     : 'Quando novos desejos forem cadastrados, eles aparecerão aqui em ordem.'
                 : 'Itens marcados como comprados ficam arquivados aqui por 60 dias antes da limpeza automática.'}
             </p>
-            {isOwner && activeTab === 'vitrine' && priorityFilter === 'todas' && (
+            {effectiveIsOwner && activeTab === 'vitrine' && priorityFilter === 'todas' && (
               <button
                 type="button"
                 onClick={() => {
@@ -767,7 +1102,7 @@ export function MemberSpace({
                       </p>
                     )}
 
-                    {!isOwner && item.purchaseStatus === 'reserved' && (
+                    {!effectiveIsOwner && item.purchaseStatus === 'reserved' && (
                       <div
                         className="mt-3 rounded-2xl px-3 py-2 text-[11px] font-semibold flex items-center justify-between gap-2"
                         style={{
@@ -804,7 +1139,7 @@ export function MemberSpace({
                       </div>
                     )}
 
-                    {!isOwner && item.secretNote && (
+                    {!effectiveIsOwner && item.secretNote && (
                       <div
                         className="mt-2.5 rounded-2xl px-3 py-2 text-[11px] leading-relaxed"
                         style={{
@@ -845,7 +1180,7 @@ export function MemberSpace({
                           </span>
                         )}
 
-                        {!isOwner &&
+                        {!effectiveIsOwner &&
                           (() => {
                             const hasSecret = Boolean(item.secretNote.trim());
                             const noteCount = hasSecret
@@ -889,7 +1224,7 @@ export function MemberSpace({
                           })()}
                       </div>
 
-                      {isOwner ? (
+                      {effectiveIsOwner ? (
                         <div className="flex items-center gap-2 w-full">
                           {!item.isArchived && (
                             <>

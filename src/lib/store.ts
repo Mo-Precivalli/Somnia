@@ -27,8 +27,11 @@ function createInitialMembers(nowIso: string): MemberRecord[] {
       avatarEmoji: '🌊',
       clothingSize: '',
       shoeSize: '',
+      sizingDetails: '',
       favoriteThings: '',
       avoidThings: '',
+      quickTreats: '',
+      favoriteUniverses: '',
       theme: {
         palette: 'oceano-calmo',
         accent: 'cyan',
@@ -49,8 +52,11 @@ function createInitialMembers(nowIso: string): MemberRecord[] {
       avatarEmoji: '🌙',
       clothingSize: '',
       shoeSize: '',
+      sizingDetails: '',
       favoriteThings: '',
       avoidThings: '',
+      quickTreats: '',
+      favoriteUniverses: '',
       theme: {
         palette: 'noite-astral',
         accent: 'violet',
@@ -71,8 +77,11 @@ function createInitialMembers(nowIso: string): MemberRecord[] {
       avatarEmoji: '🌸',
       clothingSize: '',
       shoeSize: '',
+      sizingDetails: '',
       favoriteThings: '',
       avoidThings: '',
+      quickTreats: '',
+      favoriteUniverses: '',
       theme: {
         palette: 'rosa-quartzo',
         accent: 'rose',
@@ -93,8 +102,11 @@ function createInitialMembers(nowIso: string): MemberRecord[] {
       avatarEmoji: '🌿',
       clothingSize: '',
       shoeSize: '',
+      sizingDetails: '',
       favoriteThings: '',
       avoidThings: '',
+      quickTreats: '',
+      favoriteUniverses: '',
       theme: {
         palette: 'bosque-sereno',
         accent: 'emerald',
@@ -115,8 +127,11 @@ function createInitialMembers(nowIso: string): MemberRecord[] {
       avatarEmoji: '☀️',
       clothingSize: '',
       shoeSize: '',
+      sizingDetails: '',
       favoriteThings: '',
       avoidThings: '',
+      quickTreats: '',
+      favoriteUniverses: '',
       theme: {
         palette: 'terracota-solar',
         accent: 'amber',
@@ -192,6 +207,17 @@ function normalizeLocalItem(item: WishlistItemRecord): WishlistItemRecord {
   };
 }
 
+function normalizeLocalMember(def: MemberRecord, existing?: Partial<MemberRecord>): MemberRecord {
+  if (!existing) return def;
+  return {
+    ...def,
+    ...existing,
+    sizingDetails: existing.sizingDetails ?? '',
+    quickTreats: existing.quickTreats ?? '',
+    favoriteUniverses: existing.favoriteUniverses ?? '',
+  };
+}
+
 async function readLocalDb(): Promise<SomniaDatabase> {
   const filePath = await resolveLocalDbPath();
   const nowIso = new Date().toISOString();
@@ -200,7 +226,7 @@ async function readLocalDb(): Promise<SomniaDatabase> {
     const parsed = JSON.parse(raw) as Partial<SomniaDatabase>;
     const defaults = createInitialMembers(nowIso);
     const existingById = new Map((parsed.members ?? []).map((m) => [m.id, m]));
-    const members = defaults.map((def) => existingById.get(def.id) ?? def);
+    const members = defaults.map((def) => normalizeLocalMember(def, existingById.get(def.id)));
     const normalizedItems = (parsed.items ?? []).map(normalizeLocalItem);
     const { activeOrRecent, removedCount } = purgeExpiredArchivedItems(normalizedItems);
     const db: SomniaDatabase = { members, items: activeOrRecent };
@@ -225,6 +251,14 @@ async function writeLocalDb(db: SomniaDatabase): Promise<void> {
 
 // --- Mappers Supabase ---
 
+interface ProfileExtrasPayload {
+  sizingDetails?: string;
+  quickTreats?: string;
+  favoriteUniverses?: string;
+}
+
+type StoredThemeJson = MemberTheme & { _profileExtras?: ProfileExtrasPayload };
+
 interface SupabaseMemberRow {
   id: MemberId;
   name: string;
@@ -236,9 +270,12 @@ interface SupabaseMemberRow {
   avatar_emoji: string | null;
   clothing_size: string | null;
   shoe_size: string | null;
+  sizing_details?: string | null;
   favorite_things: string | null;
   avoid_things: string | null;
-  theme: MemberTheme;
+  quick_treats?: string | null;
+  favorite_universes?: string | null;
+  theme: StoredThemeJson;
   updated_at: string;
 }
 
@@ -261,6 +298,8 @@ interface SupabaseItemRow {
 }
 
 function fromSupabaseMember(row: SupabaseMemberRow): MemberRecord {
+  const { _profileExtras, ...cleanTheme } = row.theme ?? ({} as StoredThemeJson);
+
   return {
     id: row.id,
     name: row.name,
@@ -272,15 +311,32 @@ function fromSupabaseMember(row: SupabaseMemberRow): MemberRecord {
     avatarEmoji: row.avatar_emoji ?? '✨',
     clothingSize: row.clothing_size ?? '',
     shoeSize: row.shoe_size ?? '',
+    sizingDetails: row.sizing_details ?? _profileExtras?.sizingDetails ?? '',
     favoriteThings: row.favorite_things ?? '',
     avoidThings: row.avoid_things ?? '',
-    theme: row.theme,
+    quickTreats: row.quick_treats ?? _profileExtras?.quickTreats ?? '',
+    favoriteUniverses: row.favorite_universes ?? _profileExtras?.favoriteUniverses ?? '',
+    theme: cleanTheme as MemberTheme,
     updatedAt: row.updated_at,
   };
 }
 
-function toSupabaseMember(member: MemberRecord): SupabaseMemberRow {
-  return {
+function toSupabaseMember(
+  member: MemberRecord,
+  includeV3Columns = true,
+): SupabaseMemberRow {
+  const themePayload: StoredThemeJson = includeV3Columns
+    ? { ...member.theme }
+    : {
+        ...member.theme,
+        _profileExtras: {
+          sizingDetails: member.sizingDetails,
+          quickTreats: member.quickTreats,
+          favoriteUniverses: member.favoriteUniverses,
+        },
+      };
+
+  const base: SupabaseMemberRow = {
     id: member.id,
     name: member.name,
     pin_hash: member.pinHash,
@@ -293,9 +349,26 @@ function toSupabaseMember(member: MemberRecord): SupabaseMemberRow {
     shoe_size: member.shoeSize,
     favorite_things: member.favoriteThings,
     avoid_things: member.avoidThings,
-    theme: member.theme,
+    theme: themePayload,
     updated_at: member.updatedAt,
   };
+
+  if (includeV3Columns) {
+    base.sizing_details = member.sizingDetails;
+    base.quick_treats = member.quickTreats;
+    base.favorite_universes = member.favoriteUniverses;
+  }
+
+  return base;
+}
+
+function isMissingV3MemberColumnError(message: string): boolean {
+  return (
+    message.includes('sizing_details') ||
+    message.includes('quick_treats') ||
+    message.includes('favorite_universes') ||
+    message.includes('PGRST204')
+  );
 }
 
 function fromSupabaseItem(row: SupabaseItemRow): WishlistItemRecord {
@@ -372,9 +445,20 @@ async function ensureSupabaseMembersSeeded(client: SupabaseClient): Promise<Memb
   if (missing.length > 0) {
     const { error: insertError } = await client
       .from('somnia_members')
-      .upsert(missing.map(toSupabaseMember), { onConflict: 'id' });
+      .upsert(missing.map((m) => toSupabaseMember(m, true)), { onConflict: 'id' });
     if (insertError) {
-      throw new Error(`Erro ao semear integrantes no Supabase: ${insertError.message}`);
+      if (isMissingV3MemberColumnError(insertError.message)) {
+        const legacyRes = await client
+          .from('somnia_members')
+          .upsert(missing.map((m) => toSupabaseMember(m, false)), { onConflict: 'id' });
+        if (legacyRes.error) {
+          throw new Error(
+            `Erro ao semear integrantes no Supabase: ${legacyRes.error.message}`,
+          );
+        }
+      } else {
+        throw new Error(`Erro ao semear integrantes no Supabase: ${insertError.message}`);
+      }
     }
   }
 
@@ -417,8 +501,15 @@ export async function saveMember(updated: MemberRecord): Promise<MemberRecord> {
     const client = getSupabaseClient();
     const { error } = await client
       .from('somnia_members')
-      .upsert(toSupabaseMember(updated), { onConflict: 'id' });
+      .upsert(toSupabaseMember(updated, true), { onConflict: 'id' });
     if (error) {
+      if (isMissingV3MemberColumnError(error.message)) {
+        const legacyRes = await client
+          .from('somnia_members')
+          .upsert(toSupabaseMember(updated, false), { onConflict: 'id' });
+        if (!legacyRes.error) return updated;
+        throw new Error(`Erro ao salvar perfil no Supabase: ${legacyRes.error.message}`);
+      }
       throw new Error(`Erro ao salvar perfil no Supabase: ${error.message}`);
     }
     return updated;
