@@ -1,8 +1,29 @@
 'use client';
 
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { Eye, EyeOff, ImagePlus, KeyRound, UserRound, X } from 'lucide-react';
-import { uploadCompressedImage } from '@/lib/image-client';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
+import {
+  AlertTriangle,
+  ClipboardPaste,
+  CloudUpload,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  KeyRound,
+  Loader2,
+  UserRound,
+  X,
+} from 'lucide-react';
+import {
+  isExternalMirrorableUrl,
+  mirrorExternalImageUrl,
+  uploadCompressedImage,
+} from '@/lib/image-client';
 import { getContrastTextColor, MONTH_NAMES_PT } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
@@ -45,19 +66,85 @@ export function PersonalInfoModal({
   const [showCurrentPin, setShowCurrentPin] = useState(false);
   const [showNewPin, setShowNewPin] = useState(false);
 
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarHint, setAvatarHint] = useState('');
+  const [avatarPreviewError, setAvatarPreviewError] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const accentContrastText = getContrastTextColor(accentHex);
 
+  useEffect(() => {
+    setAvatarPreviewError(false);
+  }, [avatarUrl]);
+
+  const processAvatarBlob = useCallback(async (blob: Blob, sourceLabel: string) => {
+    setError('');
+    setUploadingAvatar(true);
+    setAvatarHint('Otimizando foto de perfil...');
+    try {
+      const { url, storedInCloud } = await uploadCompressedImage(blob, 420, 0.82, '#0f172a');
+      setAvatarUrl(url);
+      setAvatarPreviewError(false);
+      setAvatarHint(
+        storedInCloud
+          ? `${sourceLabel} salva na nuvem! Todos os amigos conseguem ver.`
+          : `${sourceLabel} otimizada e pronta!`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao carregar foto.');
+      setAvatarHint('');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            event.preventDefault();
+            void processAvatarBlob(blob, 'Imagem colada (Ctrl+V)');
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [processAvatarBlob]);
+
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    await processAvatarBlob(file, 'Foto');
+    event.target.value = '';
+  };
+
+  const handleMirrorAvatarUrl = async () => {
+    if (!isExternalMirrorableUrl(avatarUrl)) return;
     setError('');
+    setUploadingAvatar(true);
+    setAvatarHint('Copiando imagem externa para a nuvem do Somnia...');
     try {
-      const { url } = await uploadCompressedImage(file, 420, 0.82);
-      setAvatarUrl(url);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao carregar foto.');
+      const result = await mirrorExternalImageUrl(avatarUrl);
+      if (result.mirrored) {
+        setAvatarUrl(result.url);
+        setAvatarPreviewError(false);
+        setAvatarHint('Foto fixada na nuvem! Agora ela não quebra para ninguém.');
+      } else {
+        setAvatarHint(
+          result.message ||
+            'O site externo bloqueou a cópia automática. Use "Enviar foto" ou Ctrl+V.',
+        );
+      }
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -91,6 +178,15 @@ export function PersonalInfoModal({
         }
       }
 
+      let finalAvatarUrl = avatarUrl.trim();
+      if (isExternalMirrorableUrl(finalAvatarUrl)) {
+        const mirrored = await mirrorExternalImageUrl(finalAvatarUrl);
+        if (mirrored.mirrored) {
+          finalAvatarUrl = mirrored.url;
+          setAvatarUrl(mirrored.url);
+        }
+      }
+
       const response = await fetch(`/api/members/${member.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -100,7 +196,7 @@ export function PersonalInfoModal({
           birthdayMonth: birthdayMonth ? Number(birthdayMonth) : null,
           bio: bio.trim(),
           avatarEmoji,
-          avatarUrl: avatarUrl.trim(),
+          avatarUrl: finalAvatarUrl,
           clothingSize: clothingSize.trim(),
           shoeSize: shoeSize.trim(),
           sizingDetails: sizingDetails.trim(),
@@ -317,9 +413,9 @@ export function PersonalInfoModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Avatar (ícone ou foto de perfil)
+              Avatar (ícone, link, upload ou Ctrl+V)
             </label>
-            <div className="flex flex-wrap gap-1.5 mb-2">
+            <div className="flex flex-wrap gap-1.5 mb-2.5">
               {AVATAR_EMOJIS.map((emoji) => (
                 <button
                   key={emoji}
@@ -327,6 +423,7 @@ export function PersonalInfoModal({
                   onClick={() => {
                     setAvatarEmoji(emoji);
                     setAvatarUrl('');
+                    setAvatarHint('');
                   }}
                   className="h-9 w-9 rounded-xl border text-lg flex items-center justify-center cursor-pointer transition"
                   style={{
@@ -344,25 +441,95 @@ export function PersonalInfoModal({
                 </button>
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={avatarUrl}
                 onChange={(e) => setAvatarUrl(e.target.value)}
-                placeholder="Ou cole o link de uma foto..."
+                placeholder="Cole o link da foto ou aperte Ctrl+V →"
                 className="flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
               />
-              <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-100 cursor-pointer shrink-0">
-                <ImagePlus className="h-3.5 w-3.5" />
-                Foto
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-              </label>
+              <div className="flex gap-2 shrink-0">
+                {isExternalMirrorableUrl(avatarUrl) && (
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={handleMirrorAvatarUrl}
+                    title="Copiar esta imagem externa para a nuvem do Somnia para ninguém ver link quebrado"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border bg-slate-900/80 hover:bg-slate-800 px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    style={{ borderColor: accentHex, color: accentHex }}
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" />
+                    Fixar na nuvem
+                  </button>
+                )}
+                <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-100 cursor-pointer">
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ImagePlus className="h-3.5 w-3.5" />
+                  )}
+                  {uploadingAvatar ? 'Enviando...' : 'Enviar foto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingAvatar}
+                    onChange={handleAvatarUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
             </div>
+
+            <p className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
+              <ClipboardPaste className="h-3.5 w-3.5 shrink-0" style={{ color: accentHex }} />
+              {avatarHint ||
+                'Dica: envie uma foto (.jpg, .png, .webp) ou cole um print direto com Ctrl+V.'}
+            </p>
+
+            {avatarUrl && (
+              <div className="mt-2.5 relative flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3">
+                <div
+                  className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 bg-slate-950 flex items-center justify-center"
+                  style={{ borderColor: accentHex }}
+                >
+                  {avatarPreviewError ? (
+                    <AlertTriangle className="h-6 w-6 text-amber-400" />
+                  ) : (
+                    <img
+                      src={avatarUrl}
+                      alt="Prévia do avatar"
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarPreviewError(true)}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 pr-20">
+                  <p className="text-xs font-semibold text-slate-200">
+                    {avatarPreviewError
+                      ? 'Este link bloqueou a exibição'
+                      : 'Prévia do avatar'}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    {avatarPreviewError
+                      ? 'Se outros amigos não virem a foto, use "Enviar foto" ou cole um print com Ctrl+V.'
+                      : 'Assim sua foto aparecerá no cabeçalho e na barra de amigos.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvatarUrl('');
+                    setAvatarHint('');
+                    setAvatarPreviewError(false);
+                  }}
+                  className="absolute right-2.5 top-2.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-black cursor-pointer"
+                >
+                  Remover foto
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="rounded-2xl border border-slate-700/70 bg-slate-900/50 p-3.5">
@@ -436,7 +603,7 @@ export function PersonalInfoModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingAvatar}
               className="rounded-xl px-5 py-2.5 text-sm font-semibold transition cursor-pointer disabled:opacity-50"
               style={{ backgroundColor: accentHex, color: accentContrastText }}
             >

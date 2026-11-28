@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getMemberPreposition, PALETTES, resolveThemeAccent } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
@@ -18,6 +18,11 @@ export function MemberAvatar({
   ringColor,
 }: MemberAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [member.avatarUrl]);
+
   const palette = PALETTES[member.theme.palette] ?? PALETTES['noite-astral'];
   const accent = resolveThemeAccent(member.theme);
 
@@ -38,6 +43,7 @@ export function MemberAvatar({
         <img
           src={member.avatarUrl}
           alt={`Avatar ${getMemberPreposition(member.id)} ${member.name}`}
+          referrerPolicy="no-referrer"
           className="h-full w-full object-cover"
           onError={() => setImgFailed(true)}
         />

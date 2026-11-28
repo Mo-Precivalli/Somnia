@@ -1,11 +1,16 @@
+import { isExternalMirrorableUrl } from './themes';
+
+export { isExternalMirrorableUrl };
+
 /**
  * Redimensiona e comprime imagens selecionadas ou coladas (Ctrl+V) antes de enviar,
- * mantendo o banco e a rede leves tanto no Supabase Storage quanto no modo local.
+ * convertendo formatos como .webp/.png em JPEG universal e mantendo o banco leve.
  */
 export async function compressImageFile(
   file: Blob,
   maxDimension = 720,
   quality = 0.8,
+  backgroundFill = '#ffffff',
 ): Promise<string> {
   if (file.type && !file.type.startsWith('image/')) {
     throw new Error('Selecione um arquivo de imagem válido.');
@@ -38,6 +43,9 @@ export async function compressImageFile(
     throw new Error('Navegador sem suporte a processamento de imagem.');
   }
 
+  // Garante fundo limpo ao converter .webp/.png com transparência para JPEG universal
+  ctx.fillStyle = backgroundFill;
+  ctx.fillRect(0, 0, width, height);
   ctx.drawImage(img, 0, 0, width, height);
   return canvas.toDataURL('image/jpeg', quality);
 }
@@ -50,8 +58,9 @@ export async function uploadCompressedImage(
   file: Blob,
   maxDimension = 720,
   quality = 0.8,
+  backgroundFill = '#ffffff',
 ): Promise<{ url: string; storedInCloud: boolean }> {
-  const compressedDataUrl = await compressImageFile(file, maxDimension, quality);
+  const compressedDataUrl = await compressImageFile(file, maxDimension, quality, backgroundFill);
 
   try {
     const blobResponse = await fetch(compressedDataUrl);
@@ -75,4 +84,40 @@ export async function uploadCompressedImage(
   }
 
   return { url: compressedDataUrl, storedInCloud: false };
+}
+
+/**
+ * Tenta espelhar uma URL externa (.webp, Discord, etc.) no Supabase Storage pelo servidor
+ * para evitar bloqueio de hotlink, cache local ou expiração entre dispositivos dos amigos.
+ */
+export async function mirrorExternalImageUrl(
+  imageUrl: string,
+): Promise<{ url: string; mirrored: boolean; message?: string }> {
+  const trimmed = imageUrl.trim();
+  if (!isExternalMirrorableUrl(trimmed)) {
+    return { url: trimmed, mirrored: false };
+  }
+
+  try {
+    const response = await fetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageUrl: trimmed }),
+    });
+    const data = (await response.json()) as {
+      url?: string | null;
+      mirrored?: boolean;
+      message?: string;
+    };
+    if (response.ok && data.url) {
+      return { url: data.url, mirrored: true };
+    }
+    return { url: trimmed, mirrored: false, message: data.message };
+  } catch {
+    return {
+      url: trimmed,
+      mirrored: false,
+      message: 'Sem conexão para fixar esta imagem na nuvem agora.',
+    };
+  }
 }

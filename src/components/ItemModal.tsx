@@ -1,8 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ClipboardPaste, ImagePlus, Link2, Loader2, Sparkles, X } from 'lucide-react';
-import { uploadCompressedImage } from '@/lib/image-client';
+import {
+  AlertTriangle,
+  ClipboardPaste,
+  CloudUpload,
+  ImagePlus,
+  Link2,
+  Loader2,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import {
+  isExternalMirrorableUrl,
+  mirrorExternalImageUrl,
+  uploadCompressedImage,
+} from '@/lib/image-client';
 import { getContrastTextColor, hexToSoftRgba, PRIORITY_META } from '@/lib/themes';
 import type { ItemPriority, PublicWishlistItem } from '@/lib/types';
 
@@ -35,8 +48,13 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
   const [previewHint, setPreviewHint] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [imageHint, setImageHint] = useState('');
+  const [imagePreviewError, setImagePreviewError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setImagePreviewError(false);
+  }, [imageUrl]);
 
   const processImageBlob = useCallback(async (blob: Blob, sourceLabel: string) => {
     setError('');
@@ -47,8 +65,10 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
         blob,
         720,
         0.8,
+        '#ffffff',
       );
       setImageUrl(uploadedUrl);
+      setImagePreviewError(false);
       setImageHint(
         storedInCloud
           ? `${sourceLabel} salva na nuvem!`
@@ -129,6 +149,29 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
     const file = event.target.files?.[0];
     if (!file) return;
     await processImageBlob(file, 'Foto');
+    event.target.value = '';
+  };
+
+  const handleMirrorImageUrl = async () => {
+    if (!isExternalMirrorableUrl(imageUrl)) return;
+    setError('');
+    setUploadingImage(true);
+    setImageHint('Copiando imagem externa para a nuvem do Somnia...');
+    try {
+      const result = await mirrorExternalImageUrl(imageUrl);
+      if (result.mirrored) {
+        setImageUrl(result.url);
+        setImagePreviewError(false);
+        setImageHint('Foto fixada na nuvem! Todos os amigos conseguem ver.');
+      } else {
+        setImageHint(
+          result.message ||
+            'O site externo bloqueou a cópia automática. Use "Enviar foto" ou Ctrl+V.',
+        );
+      }
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleSubmit = async (event: FormEvent) => {
@@ -141,6 +184,15 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
     setSaving(true);
     setError('');
     try {
+      let finalImageUrl = imageUrl.trim();
+      if (isExternalMirrorableUrl(finalImageUrl)) {
+        const mirrored = await mirrorExternalImageUrl(finalImageUrl);
+        if (mirrored.mirrored) {
+          finalImageUrl = mirrored.url;
+          setImageUrl(mirrored.url);
+        }
+      }
+
       const endpoint = initialItem ? `/api/items/${initialItem.id}` : '/api/items';
       const method = initialItem ? 'PATCH' : 'POST';
       const response = await fetch(endpoint, {
@@ -149,7 +201,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
         body: JSON.stringify({
           title: title.trim(),
           url: url.trim(),
-          imageUrl: imageUrl.trim(),
+          imageUrl: finalImageUrl,
           priceLabel: priceLabel.trim(),
           priority,
           notes: notes.trim(),
@@ -304,38 +356,66 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
                 placeholder="Cole a URL da imagem ou aperte Ctrl+V →"
                 className="flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
               />
-              <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 cursor-pointer shrink-0">
-                {uploadingImage ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ImagePlus className="h-4 w-4" />
+              <div className="flex gap-2 shrink-0">
+                {isExternalMirrorableUrl(imageUrl) && (
+                  <button
+                    type="button"
+                    disabled={uploadingImage}
+                    onClick={handleMirrorImageUrl}
+                    title="Copiar esta imagem externa para a nuvem do Somnia para ninguém ver link quebrado"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border bg-slate-900/80 hover:bg-slate-800 px-3 py-2.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    style={{ borderColor: accentHex, color: accentHex }}
+                  >
+                    <CloudUpload className="h-4 w-4" />
+                    Fixar na nuvem
+                  </button>
                 )}
-                {uploadingImage ? 'Enviando...' : 'Enviar foto'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingImage}
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-              </label>
+                <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3.5 py-2.5 text-xs font-semibold text-slate-100 cursor-pointer">
+                  {uploadingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ImagePlus className="h-4 w-4" />
+                  )}
+                  {uploadingImage ? 'Enviando...' : 'Enviar foto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingImage}
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
             </div>
             <p className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
               <ClipboardPaste className="h-3.5 w-3.5 shrink-0" style={{ color: accentHex }} />
-              {imageHint || 'Dica: no computador você pode copiar uma imagem ou print e colar direto com Ctrl+V.'}
+              {imageHint ||
+                'Dica: envie uma foto (.jpg, .png, .webp) ou cole um print direto com Ctrl+V.'}
             </p>
             {imageUrl && (
               <div className="mt-2 relative h-40 w-full overflow-hidden rounded-xl border border-slate-700 bg-white/95 flex items-center justify-center p-3">
-                <img
-                  src={imageUrl}
-                  alt="Prévia do item"
-                  className="max-h-full max-w-full object-contain"
-                />
+                {imagePreviewError ? (
+                  <div className="flex flex-col items-center gap-1 text-center text-slate-700 px-4">
+                    <AlertTriangle className="h-6 w-6 text-amber-500" />
+                    <span className="text-xs font-semibold">
+                      Não foi possível exibir este link. Envie a foto ou use Ctrl+V.
+                    </span>
+                  </div>
+                ) : (
+                  <img
+                    src={imageUrl}
+                    alt="Prévia do item"
+                    referrerPolicy="no-referrer"
+                    onError={() => setImagePreviewError(true)}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     setImageUrl('');
                     setImageHint('');
+                    setImagePreviewError(false);
                   }}
                   className="absolute right-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-black cursor-pointer"
                 >

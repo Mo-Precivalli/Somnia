@@ -23,6 +23,7 @@ import {
   getDaysUntilBirthday,
   getMemberPreposition,
   getStoreNameFromUrl,
+  isExternalMirrorableUrl,
   normalizeMemberTheme,
   parseCommaTags,
   parsePriceForSort,
@@ -364,4 +365,20 @@ test('parseCommaTags e formatRelativeUpdatedAt formatam tags e datas relativas c
     formatRelativeUpdatedAt('2026-11-18T12:00:00.000Z', refNow),
     'Atualizado há 1 semana',
   );
+});
+
+test('isExternalMirrorableUrl identifica apenas links externos de terceiros para espelhamento', () => {
+  assert.equal(
+    isExternalMirrorableUrl('https://cdn.discordapp.com/attachments/123/456/banner.webp'),
+    true,
+  );
+  assert.equal(
+    isExternalMirrorableUrl(
+      'https://xcmixlrazfafeogbnipo.supabase.co/storage/v1/object/public/somnia-images/thiago/123.jpg',
+    ),
+    false,
+  );
+  assert.equal(isExternalMirrorableUrl('data:image/jpeg;base64,/9j/4AAQ'), false);
+  assert.equal(isExternalMirrorableUrl(''), false);
+  assert.equal(isExternalMirrorableUrl('ftp://exemplo.com/a.webp'), false);
 });

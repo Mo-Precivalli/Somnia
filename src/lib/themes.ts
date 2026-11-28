@@ -731,3 +731,19 @@ export function formatRelativeUpdatedAt(
   const months = Math.max(1, Math.floor(diffDays / 30));
   return months === 1 ? 'Atualizado há 1 mês' : `Atualizado há ${months} meses`;
 }
+
+/**
+ * Indica se uma URL é externa (http/https de terceiros) e pode ser espelhada
+ * para o bucket público `somnia-images` no Supabase Storage.
+ */
+export function isExternalMirrorableUrl(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.startsWith('data:')) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return !parsed.pathname.includes('/storage/v1/object/public/somnia-images/');
+  } catch {
+    return false;
+  }
+}

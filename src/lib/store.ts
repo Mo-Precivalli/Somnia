@@ -627,21 +627,26 @@ export async function uploadImageBuffer(
     if (!exists) {
       await client.storage.createBucket(STORAGE_BUCKET, {
         public: true,
-        fileSizeLimit: 2 * 1024 * 1024,
+        fileSizeLimit: 4 * 1024 * 1024,
       });
     }
 
-    const extension = contentType.includes('png')
+    const mimeBase = contentType.split(';')[0].trim().toLowerCase();
+    const extension = mimeBase.includes('png')
       ? 'png'
-      : contentType.includes('webp')
+      : mimeBase.includes('webp')
         ? 'webp'
-        : 'jpg';
+        : mimeBase.includes('gif')
+          ? 'gif'
+          : mimeBase.includes('avif')
+            ? 'avif'
+            : 'jpg';
     const filePath = `${memberId}/${Date.now()}-${randomUUID()}.${extension}`;
 
     const { error: uploadError } = await client.storage
       .from(STORAGE_BUCKET)
       .upload(filePath, buffer, {
-        contentType,
+        contentType: mimeBase || 'image/jpeg',
         upsert: false,
       });
 

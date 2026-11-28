@@ -1,18 +1,32 @@
 'use client';
 
-import { useState, type ChangeEvent } from 'react';
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from 'react';
+import {
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
+  ClipboardPaste,
+  CloudUpload,
   ImagePlus,
   Layers,
+  Loader2,
   Palette,
   RotateCcw,
   Sparkles,
   Type,
   X,
 } from 'lucide-react';
-import { uploadCompressedImage } from '@/lib/image-client';
+import {
+  isExternalMirrorableUrl,
+  mirrorExternalImageUrl,
+  uploadCompressedImage,
+} from '@/lib/image-client';
 import {
   ACCENTS,
   BACKGROUND_PATTERNS,
@@ -60,40 +74,125 @@ export function CustomizeDrawer({
   const [collapsedMobile, setCollapsedMobile] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [bannerHint, setBannerHint] = useState('');
+  const [bannerPreviewError, setBannerPreviewError] = useState(false);
   const [error, setError] = useState('');
 
   const normalized = normalizeMemberTheme(draftTheme);
   const accent = resolveThemeAccent(normalized);
   const activePalette = PALETTES[normalized.palette];
 
+  const latestDraftRef = useRef(normalized);
+  latestDraftRef.current = normalized;
+
   const darkPalettes = THEME_PALETTE_IDS.filter((id) => PALETTES[id].isDark);
   const lightPalettes = THEME_PALETTE_IDS.filter((id) => !PALETTES[id].isDark);
 
-  const updateDraft = (patch: Partial<MemberTheme>) => {
-    onDraftChange({ ...normalized, ...patch });
-  };
+  const updateDraft = useCallback(
+    (patch: Partial<MemberTheme>) => {
+      onDraftChange({ ...latestDraftRef.current, ...patch });
+    },
+    [onDraftChange],
+  );
+
+  useEffect(() => {
+    setBannerPreviewError(false);
+  }, [normalized.bannerUrl]);
+
+  const processBannerBlob = useCallback(
+    async (blob: Blob, sourceLabel: string) => {
+      setError('');
+      setUploadingBanner(true);
+      setBannerHint('Otimizando imagem de capa...');
+      try {
+        const { url, storedInCloud } = await uploadCompressedImage(
+          blob,
+          1280,
+          0.82,
+          '#0f172a',
+        );
+        updateDraft({
+          bannerUrl: url,
+          bannerPosX: 50,
+          bannerPosY: 50,
+          bannerZoom: 100,
+        });
+        setBannerPreviewError(false);
+        setTab('fundo');
+        setBannerHint(
+          storedInCloud
+            ? `${sourceLabel} salva na nuvem! Todos os amigos conseguem ver.`
+            : `${sourceLabel} otimizada e aplicada!`,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Erro ao processar capa.');
+        setBannerHint('');
+      } finally {
+        setUploadingBanner(false);
+      }
+    },
+    [updateDraft],
+  );
+
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') &&
+        !event.clipboardData?.files?.length
+      ) {
+        // Ainda processa se o clipboard contiver imagem colada diretamente
+      }
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            event.preventDefault();
+            void processBannerBlob(blob, 'Capa colada (Ctrl+V)');
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [processBannerBlob]);
 
   const handleBannerUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    await processBannerBlob(file, 'Foto de capa');
+    event.target.value = '';
+  };
+
+  const handleMirrorBannerUrl = async () => {
+    if (!isExternalMirrorableUrl(normalized.bannerUrl)) return;
     setError('');
     setUploadingBanner(true);
+    setBannerHint('Copiando imagem externa para a nuvem do Somnia...');
     try {
-      const { url } = await uploadCompressedImage(file, 1080, 0.78);
-      updateDraft({
-        bannerUrl: url,
-        bannerPosX: 50,
-        bannerPosY: 50,
-        bannerZoom: 100,
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao processar capa.');
+      const result = await mirrorExternalImageUrl(normalized.bannerUrl);
+      if (result.mirrored) {
+        updateDraft({ bannerUrl: result.url });
+        setBannerPreviewError(false);
+        setBannerHint('Capa fixada na nuvem! Agora nenhum amigo verá imagem quebrada.');
+      } else {
+        setBannerHint(
+          result.message ||
+            'O site externo bloqueou a cópia automática. Use "Enviar foto" ou Ctrl+V.',
+        );
+      }
     } finally {
       setUploadingBanner(false);
     }
   };
 
   const handleResetDefaults = () => {
+    setBannerHint('');
     updateDraft({
       palette: 'noite-astral',
       accent: 'violet',
@@ -115,10 +214,19 @@ export function CustomizeDrawer({
     setSaving(true);
     setError('');
     try {
+      let themeToSave = normalized;
+      if (isExternalMirrorableUrl(normalized.bannerUrl)) {
+        const mirrored = await mirrorExternalImageUrl(normalized.bannerUrl);
+        if (mirrored.mirrored) {
+          themeToSave = { ...normalized, bannerUrl: mirrored.url };
+          updateDraft({ bannerUrl: mirrored.url });
+        }
+      }
+
       const response = await fetch(`/api/members/${member.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ theme: normalized }),
+        body: JSON.stringify({ theme: themeToSave }),
       });
       const data = (await response.json()) as { error?: string };
       if (!response.ok) {
@@ -259,7 +367,7 @@ export function CustomizeDrawer({
                 }
               >
                 <Layers className="h-3.5 w-3.5" />
-                Fundo & Capa
+                Fundo &amp; Capa
               </button>
               <button
                 type="button"
@@ -274,7 +382,7 @@ export function CustomizeDrawer({
                 }
               >
                 <Type className="h-3.5 w-3.5" />
-                Estilo & Fonte
+                Estilo &amp; Fonte
               </button>
             </div>
           </div>
@@ -435,9 +543,10 @@ export function CustomizeDrawer({
                         <button
                           key={bannerId}
                           type="button"
-                          onClick={() =>
-                            updateDraft({ banner: bannerId, bannerUrl: '' })
-                          }
+                          onClick={() => {
+                            setBannerHint('');
+                            updateDraft({ banner: bannerId, bannerUrl: '' });
+                          }}
                           className="overflow-hidden rounded-2xl border text-left cursor-pointer transition"
                           style={{
                             borderColor: active ? accent.hex : 'rgba(148,163,184,0.2)',
@@ -461,51 +570,113 @@ export function CustomizeDrawer({
                     })}
                   </div>
 
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={normalized.bannerUrl}
-                      onChange={(e) => updateDraft({ bannerUrl: e.target.value })}
-                      placeholder="Ou cole URL de uma imagem de capa..."
-                      className="flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-                    />
-                    <label className="inline-flex items-center gap-1 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-100 cursor-pointer shrink-0">
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      {uploadingBanner ? '...' : 'Foto'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        disabled={uploadingBanner}
-                        onChange={handleBannerUpload}
-                        className="hidden"
-                      />
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                      Foto de capa personalizada (link, upload ou Ctrl+V)
                     </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={normalized.bannerUrl}
+                        onChange={(e) => updateDraft({ bannerUrl: e.target.value })}
+                        placeholder="Cole a URL da imagem ou aperte Ctrl+V →"
+                        className="flex-1 min-w-0 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+                      />
+                      <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-100 cursor-pointer shrink-0">
+                        {uploadingBanner ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ImagePlus className="h-3.5 w-3.5" />
+                        )}
+                        {uploadingBanner ? 'Enviando...' : 'Enviar foto'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={uploadingBanner}
+                          onChange={handleBannerUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    {isExternalMirrorableUrl(normalized.bannerUrl) && (
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-2">
+                        <span className="text-[11px] text-slate-300 leading-tight">
+                          Link externo pode quebrar para outros amigos.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={uploadingBanner}
+                          onClick={handleMirrorBannerUrl}
+                          className="shrink-0 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                          style={{ borderColor: accent.hex, color: accent.hex }}
+                        >
+                          <CloudUpload className="h-3.5 w-3.5" />
+                          Fixar na nuvem
+                        </button>
+                      </div>
+                    )}
+
+                    <p className="mt-1.5 text-[11px] text-slate-400 flex items-center gap-1.5">
+                      <ClipboardPaste
+                        className="h-3.5 w-3.5 shrink-0"
+                        style={{ color: accent.hex }}
+                      />
+                      {bannerHint ||
+                        'Dica: envie uma foto (.jpg, .png, .webp) ou cole um print direto com Ctrl+V.'}
+                    </p>
                   </div>
 
                   {normalized.bannerUrl && (
                     <div className="mt-3 rounded-2xl border border-slate-700/80 bg-slate-900/70 p-3 space-y-3">
+                      <div className="relative h-24 w-full overflow-hidden rounded-xl border border-slate-700 bg-slate-950 flex items-center justify-center">
+                        {bannerPreviewError ? (
+                          <div className="flex flex-col items-center gap-1 px-3 text-center">
+                            <AlertTriangle className="h-5 w-5 text-amber-400" />
+                            <span className="text-[11px] font-medium text-amber-200">
+                              Link bloqueado ou expirado. Envie a foto ou use Ctrl+V.
+                            </span>
+                          </div>
+                        ) : (
+                          <img
+                            src={normalized.bannerUrl}
+                            alt="Prévia da capa"
+                            referrerPolicy="no-referrer"
+                            onError={() => setBannerPreviewError(true)}
+                            className="h-full w-full object-cover"
+                            style={{
+                              objectPosition: `${normalized.bannerPosX}% ${normalized.bannerPosY}%`,
+                              transform: `scale(${normalized.bannerZoom / 100})`,
+                              transformOrigin: `${normalized.bannerPosX}% ${normalized.bannerPosY}%`,
+                            }}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBannerHint('');
+                            setBannerPreviewError(false);
+                            updateDraft({ bannerUrl: '' });
+                          }}
+                          className="absolute right-2 top-2 rounded-full bg-black/75 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-black cursor-pointer"
+                        >
+                          Remover foto
+                        </button>
+                      </div>
+
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-200">
                           Ajustar enquadramento da capa
                         </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateDraft({ bannerPosX: 50, bannerPosY: 50, bannerZoom: 100 })
-                            }
-                            className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
-                          >
-                            Centralizar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateDraft({ bannerUrl: '' })}
-                            className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 cursor-pointer"
-                          >
-                            Limpar foto
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDraft({ bannerPosX: 50, bannerPosY: 50, bannerZoom: 100 })
+                          }
+                          className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
+                        >
+                          Centralizar
+                        </button>
                       </div>
 
                       <p className="text-[11px] text-slate-400">

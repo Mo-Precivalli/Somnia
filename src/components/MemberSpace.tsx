@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Archive,
   BookmarkCheck,
@@ -85,6 +85,10 @@ function ItemCardImage({
 }) {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [imageUrl]);
+
   if (!imageUrl || failed) {
     return (
       <div className="aspect-[4/3] w-full flex flex-col items-center justify-center gap-2 bg-slate-900/20 text-slate-400">
@@ -104,6 +108,7 @@ function ItemCardImage({
       <img
         src={imageUrl}
         alt={title}
+        referrerPolicy="no-referrer"
         className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         onError={() => setFailed(true)}
       />
@@ -138,10 +143,15 @@ export function MemberSpace({
   const [secretDraft, setSecretDraft] = useState('');
 
   const [draftTheme, setDraftTheme] = useState<MemberTheme>(owner.theme);
+  const [bannerImgFailed, setBannerImgFailed] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string>('');
 
   const activeTheme = normalizeMemberTheme(customizeOpen ? draftTheme : owner.theme);
+  useEffect(() => {
+    setBannerImgFailed(false);
+  }, [activeTheme.bannerUrl]);
+  const hasWorkingBannerImage = Boolean(activeTheme.bannerUrl) && !bannerImgFailed;
   const palette = PALETTES[activeTheme.palette] ?? PALETTES['noite-astral'];
   const accent = resolveThemeAccent(activeTheme);
   const bannerPreset = BANNERS[activeTheme.banner];
@@ -420,7 +430,7 @@ export function MemberSpace({
         <section className={`overflow-hidden ${cardRadiusClass}`} style={cardSurfaceStyle()}>
           <div
             onPointerDown={(event) => {
-              if (!customizeOpen || !activeTheme.bannerUrl) return;
+              if (!customizeOpen || !hasWorkingBannerImage) return;
               event.currentTarget.setPointerCapture(event.pointerId);
               bannerDragRef.current = {
                 startX: event.clientX,
@@ -431,7 +441,7 @@ export function MemberSpace({
             }}
             onPointerMove={(event) => {
               const drag = bannerDragRef.current;
-              if (!drag || !customizeOpen || !activeTheme.bannerUrl) return;
+              if (!drag || !customizeOpen || !hasWorkingBannerImage) return;
               const dx = event.clientX - drag.startX;
               const dy = event.clientY - drag.startY;
               const nextX = Math.min(100, Math.max(0, Math.round(drag.origX - (dx / 240) * 100)));
@@ -449,12 +459,12 @@ export function MemberSpace({
               bannerDragRef.current = null;
             }}
             className={`h-32 sm:h-44 w-full relative overflow-hidden ${
-              customizeOpen && activeTheme.bannerUrl
+              customizeOpen && hasWorkingBannerImage
                 ? 'touch-none cursor-grab active:cursor-grabbing'
                 : ''
             }`}
             style={
-              activeTheme.bannerUrl
+              hasWorkingBannerImage
                 ? undefined
                 : {
                     backgroundImage: bannerPreset.buildBackground(
@@ -465,10 +475,12 @@ export function MemberSpace({
                   }
             }
           >
-            {activeTheme.bannerUrl && (
+            {hasWorkingBannerImage && (
               <img
                 src={activeTheme.bannerUrl}
                 alt={`Capa do cantinho ${getMemberPreposition(owner.id)} ${owner.name}`}
+                referrerPolicy="no-referrer"
+                onError={() => setBannerImgFailed(true)}
                 draggable={false}
                 className="h-full w-full object-cover select-none pointer-events-none"
                 style={{
@@ -485,7 +497,7 @@ export function MemberSpace({
                   'linear-gradient(180deg, transparent 40%, rgba(0,0,0,0.38) 100%)',
               }}
             />
-            {customizeOpen && activeTheme.bannerUrl && (
+            {customizeOpen && hasWorkingBannerImage && (
               <span className="pointer-events-none absolute right-3 top-3 rounded-full border border-white/20 bg-slate-950/75 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
                 ↕ Arraste para ajustar a capa
               </span>
@@ -1412,6 +1424,7 @@ export function MemberSpace({
               <img
                 src={zoomedItem.imageUrl}
                 alt={zoomedItem.title}
+                referrerPolicy="no-referrer"
                 className="max-h-[60vh] max-w-full object-contain"
               />
             </div>
