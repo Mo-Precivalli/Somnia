@@ -16,7 +16,15 @@ import {
   mirrorExternalImageUrl,
   uploadCompressedImage,
 } from '@/lib/image-client';
-import { getContrastTextColor, hexToSoftRgba, PRIORITY_META } from '@/lib/themes';
+import {
+  formatPriceLabel,
+  getContrastTextColor,
+  hexToSoftRgba,
+  PRICE_CURRENCIES,
+  PRIORITY_META,
+  splitPriceCurrency,
+  type PriceCurrencyCode,
+} from '@/lib/themes';
 import type { ItemPriority, PublicWishlistItem } from '@/lib/types';
 
 interface ItemModalProps {
@@ -35,10 +43,13 @@ const PRIORITY_DESCRIPTIONS: Record<ItemPriority, string> = {
 };
 
 export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModalProps) {
+  const initialPrice = splitPriceCurrency(initialItem?.priceLabel ?? '');
+
   const [url, setUrl] = useState(initialItem?.url ?? '');
   const [title, setTitle] = useState(initialItem?.title ?? '');
   const [imageUrl, setImageUrl] = useState(initialItem?.imageUrl ?? '');
-  const [priceLabel, setPriceLabel] = useState(initialItem?.priceLabel ?? '');
+  const [priceCurrency, setPriceCurrency] = useState<PriceCurrencyCode>(initialPrice.currency);
+  const [priceAmount, setPriceAmount] = useState(initialPrice.amount);
   const [priority, setPriority] = useState<ItemPriority>(
     initialItem?.priority ?? 'quero_muito',
   );
@@ -51,6 +62,9 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
   const [imagePreviewError, setImagePreviewError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const activeCurrencyMeta =
+    PRICE_CURRENCIES.find((c) => c.code === priceCurrency) ?? PRICE_CURRENCIES[0];
 
   useEffect(() => {
     setImagePreviewError(false);
@@ -126,7 +140,11 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
       if (data.ok) {
         if (data.title && !title.trim()) setTitle(data.title);
         if (data.imageUrl && !imageUrl.trim()) setImageUrl(data.imageUrl);
-        if (data.priceLabel && !priceLabel.trim()) setPriceLabel(data.priceLabel);
+        if (data.priceLabel && !priceAmount.trim()) {
+          const parsed = splitPriceCurrency(data.priceLabel);
+          setPriceCurrency(parsed.currency);
+          setPriceAmount(parsed.amount);
+        }
         setPreviewHint(
           data.partialFromUrl && data.fallbackMessage
             ? data.fallbackMessage
@@ -193,6 +211,10 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
         }
       }
 
+      const finalPriceLabel = priceAmount.trim()
+        ? formatPriceLabel(priceAmount, priceCurrency)
+        : '';
+
       const endpoint = initialItem ? `/api/items/${initialItem.id}` : '/api/items';
       const method = initialItem ? 'PATCH' : 'POST';
       const response = await fetch(endpoint, {
@@ -202,7 +224,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
           title: title.trim(),
           url: url.trim(),
           imageUrl: finalImageUrl,
-          priceLabel: priceLabel.trim(),
+          priceLabel: finalPriceLabel,
           priority,
           notes: notes.trim(),
         }),
@@ -331,17 +353,59 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Faixa de preço (opcional)
+            <label className="block text-xs font-semibold text-slate-300 mb-2">
+              Faixa de preço e moeda (opcional)
             </label>
-            <input
-              type="text"
-              maxLength={28}
-              value={priceLabel}
-              onChange={(e) => setPriceLabel(e.target.value)}
-              placeholder="Ex: 149,90 ou R$ 200"
-              className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-            />
+            <div
+              className="flex flex-wrap gap-1.5 mb-2"
+              role="radiogroup"
+              aria-label="Moeda do preço"
+            >
+              {PRICE_CURRENCIES.map((curr) => {
+                const active = priceCurrency === curr.code;
+                return (
+                  <button
+                    key={curr.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setPriceCurrency(curr.code)}
+                    className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: hexToSoftRgba(accentHex, 0.2),
+                            borderColor: accentHex,
+                            color: '#ffffff',
+                          }
+                        : {
+                            backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                            borderColor: 'rgba(51, 65, 85, 0.9)',
+                            color: '#cbd5e1',
+                          }
+                    }
+                  >
+                    {curr.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-stretch rounded-xl border border-slate-700 bg-slate-900/70 focus-within:border-indigo-400 overflow-hidden">
+              {priceCurrency !== '' && (
+                <span className="flex items-center px-3 text-xs font-bold text-slate-200 bg-slate-800/70 border-r border-slate-700/80 select-none">
+                  {priceCurrency}
+                </span>
+              )}
+              <input
+                type="text"
+                maxLength={36}
+                value={priceAmount}
+                onChange={(e) => setPriceAmount(e.target.value)}
+                placeholder={activeCurrencyMeta.placeholder}
+                className="flex-1 bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>

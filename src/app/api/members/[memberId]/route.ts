@@ -91,23 +91,23 @@ export async function PATCH(
         body.shoeSize !== undefined ? sanitizeText(body.shoeSize, 16) : existing.shoeSize,
       sizingDetails:
         body.sizingDetails !== undefined
-          ? sanitizeText(body.sizingDetails, 140)
+          ? sanitizeText(body.sizingDetails, 1000)
           : existing.sizingDetails,
       favoriteThings:
         body.favoriteThings !== undefined
-          ? sanitizeText(body.favoriteThings, 120)
+          ? sanitizeText(body.favoriteThings, 10_000)
           : existing.favoriteThings,
       avoidThings:
         body.avoidThings !== undefined
-          ? sanitizeText(body.avoidThings, 120)
+          ? sanitizeText(body.avoidThings, 10_000)
           : existing.avoidThings,
       quickTreats:
         body.quickTreats !== undefined
-          ? sanitizeText(body.quickTreats, 140)
+          ? sanitizeText(body.quickTreats, 10_000)
           : existing.quickTreats,
       favoriteUniverses:
         body.favoriteUniverses !== undefined
-          ? sanitizeText(body.favoriteUniverses, 140)
+          ? sanitizeText(body.favoriteUniverses, 10_000)
           : existing.favoriteUniverses,
       theme: sanitizeTheme(body.theme, existing.theme),
       updatedAt: new Date().toISOString(),

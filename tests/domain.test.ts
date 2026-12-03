@@ -27,6 +27,7 @@ import {
   normalizeMemberTheme,
   parseCommaTags,
   parsePriceForSort,
+  splitPriceCurrency,
 } from '../src/lib/themes.ts';
 import type { MemberRecord, SomniaDatabase, WishlistItemRecord } from '../src/lib/types.ts';
 
@@ -381,4 +382,22 @@ test('isExternalMirrorableUrl identifica apenas links externos de terceiros para
   assert.equal(isExternalMirrorableUrl('data:image/jpeg;base64,/9j/4AAQ'), false);
   assert.equal(isExternalMirrorableUrl(''), false);
   assert.equal(isExternalMirrorableUrl('ftp://exemplo.com/a.webp'), false);
+});
+
+test('formatPriceLabel e splitPriceCurrency suportam Real e outras moedas internacionais', () => {
+  assert.equal(formatPriceLabel('49.90', 'US$'), 'US$ 49,90');
+  assert.equal(formatPriceLabel('35,00', '€'), '€ 35,00');
+  assert.equal(formatPriceLabel('3500', '¥'), '¥ 3500');
+  assert.equal(formatPriceLabel('29.90', '£'), '£ 29,90');
+  assert.equal(formatPriceLabel('CAD 40', ''), 'CAD 40');
+  assert.equal(formatPriceLabel('US$ 59.90'), 'US$ 59.90');
+
+  assert.deepEqual(splitPriceCurrency('US$ 49,90'), { currency: 'US$', amount: '49,90' });
+  assert.deepEqual(splitPriceCurrency('€ 35,00'), { currency: '€', amount: '35,00' });
+  assert.deepEqual(splitPriceCurrency('¥ 3500'), { currency: '¥', amount: '3500' });
+  assert.deepEqual(splitPriceCurrency('£ 29,90'), { currency: '£', amount: '29,90' });
+  assert.deepEqual(splitPriceCurrency('R$ 200'), { currency: 'R$', amount: '200' });
+  assert.deepEqual(splitPriceCurrency('200'), { currency: 'R$', amount: '200' });
+  assert.deepEqual(splitPriceCurrency('CAD 40'), { currency: '', amount: 'CAD 40' });
+  assert.deepEqual(splitPriceCurrency(''), { currency: 'R$', amount: '' });
 });

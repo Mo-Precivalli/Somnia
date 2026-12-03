@@ -81,6 +81,7 @@ export function CustomizeDrawer({
   const normalized = normalizeMemberTheme(draftTheme);
   const accent = resolveThemeAccent(normalized);
   const activePalette = PALETTES[normalized.palette];
+  const [hexInput, setHexInput] = useState(() => normalized.customAccentHex);
 
   const latestDraftRef = useRef(normalized);
   latestDraftRef.current = normalized;
@@ -193,6 +194,7 @@ export function CustomizeDrawer({
 
   const handleResetDefaults = () => {
     setBannerHint('');
+    setHexInput('');
     updateDraft({
       palette: 'noite-astral',
       accent: 'violet',
@@ -422,9 +424,10 @@ export function CustomizeDrawer({
                         <button
                           key={accentId}
                           type="button"
-                          onClick={() =>
-                            updateDraft({ accent: accentId, customAccentHex: '' })
-                          }
+                          onClick={() => {
+                            setHexInput('');
+                            updateDraft({ accent: accentId, customAccentHex: '' });
+                          }}
                           className="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-semibold cursor-pointer transition"
                           style={{
                             borderColor: active ? item.hex : 'rgba(148,163,184,0.2)',
@@ -447,10 +450,13 @@ export function CustomizeDrawer({
                       <span className="text-xs font-semibold text-slate-200">
                         Ou escolha qualquer cor livre:
                       </span>
-                      {normalized.customAccentHex && (
+                      {(normalized.customAccentHex || hexInput) && (
                         <button
                           type="button"
-                          onClick={() => updateDraft({ customAccentHex: '' })}
+                          onClick={() => {
+                            setHexInput('');
+                            updateDraft({ customAccentHex: '' });
+                          }}
                           className="text-[11px] font-semibold text-slate-400 hover:text-white cursor-pointer"
                         >
                           Limpar cor livre
@@ -466,25 +472,58 @@ export function CustomizeDrawer({
                             ? normalized.customAccentHex
                             : accent.hex
                         }
-                        onChange={(e) =>
-                          updateDraft({ customAccentHex: e.target.value.toLowerCase() })
-                        }
+                        onChange={(e) => {
+                          const next = e.target.value.toLowerCase();
+                          setHexInput(next);
+                          updateDraft({ customAccentHex: next });
+                        }}
                         className="h-9 w-12 shrink-0 cursor-pointer rounded-lg border border-slate-600 bg-transparent p-0.5"
                       />
                       <input
                         type="text"
                         maxLength={7}
-                        value={normalized.customAccentHex}
+                        spellCheck={false}
+                        autoCapitalize="none"
+                        value={hexInput}
                         onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === '' || /^#[0-9a-fA-F]{0,6}$/.test(val)) {
-                            updateDraft({ customAccentHex: val.toLowerCase() });
+                          const raw = e.target.value.trim();
+                          if (!raw) {
+                            setHexInput('');
+                            updateDraft({ customAccentHex: '' });
+                            return;
+                          }
+                          const digits = raw.replace(/[^0-9a-fA-F]/g, '').slice(0, 6).toLowerCase();
+                          if (raw === '#' && digits.length === 0) {
+                            setHexInput('#');
+                            return;
+                          }
+                          const nextVal = digits ? `#${digits}` : '';
+                          setHexInput(nextVal);
+                          if (digits.length === 6) {
+                            updateDraft({ customAccentHex: nextVal });
+                          }
+                        }}
+                        onBlur={() => {
+                          if (/^#[0-9a-f]{3}$/.test(hexInput)) {
+                            const expanded = `#${hexInput[1]}${hexInput[1]}${hexInput[2]}${hexInput[2]}${hexInput[3]}${hexInput[3]}`;
+                            setHexInput(expanded);
+                            updateDraft({ customAccentHex: expanded });
                           }
                         }}
                         placeholder="#ff6b9d"
                         className="flex-1 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
                       />
                     </div>
+                    {hexInput && !isValidHexColor(hexInput) && (
+                      <p className="mt-1.5 text-[11px] text-amber-300/90">
+                        Digite ou cole os 6 dígitos do código HEX (ex: #ab88fb).
+                      </p>
+                    )}
+                    {isValidHexColor(hexInput) && (
+                      <p className="mt-1.5 text-[11px] text-emerald-300/90">
+                        Cor personalizada aplicada ao vivo!
+                      </p>
+                    )}
                   </div>
                 </div>
               </>

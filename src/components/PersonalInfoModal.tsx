@@ -24,7 +24,7 @@ import {
   mirrorExternalImageUrl,
   uploadCompressedImage,
 } from '@/lib/image-client';
-import { getContrastTextColor, MONTH_NAMES_PT } from '@/lib/themes';
+import { getContrastTextColor, MONTH_NAMES_PT, parseCommaTags } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
 
 interface PersonalInfoModalProps {
@@ -222,13 +222,52 @@ export function PersonalInfoModal({
     }
   };
 
+  const preferenceFields = [
+    {
+      id: 'favoriteThings',
+      label: 'Curto muito (separe por vírgula)',
+      value: favoriteThings,
+      onChange: setFavoriteThings,
+      placeholder: 'Ex: Cores lilás e azul claro (pastel), gatos, papelaria fofa, luminárias...',
+      chipBg: 'rgba(139, 92, 246, 0.16)',
+      chipBorder: 'rgba(139, 92, 246, 0.35)',
+    },
+    {
+      id: 'avoidThings',
+      label: 'Melhor evitar / alergias (separe por vírgula)',
+      value: avoidThings,
+      onChange: setAvoidThings,
+      placeholder: 'Ex: Cor rosa, perfume muito doce, amendoim, tecidos sintéticos...',
+      chipBg: 'rgba(244, 63, 94, 0.14)',
+      chipBorder: 'rgba(244, 63, 94, 0.32)',
+    },
+    {
+      id: 'quickTreats',
+      label: 'Mimos coringas · Não tem erro (separe por vírgula)',
+      value: quickTreats,
+      onChange: setQuickTreats,
+      placeholder: 'Ex: Chaveiros, coisinhas de gatinho, chocolate amargo, café especial, vale Steam...',
+      chipBg: 'rgba(245, 158, 11, 0.14)',
+      chipBorder: 'rgba(245, 158, 11, 0.32)',
+    },
+    {
+      id: 'favoriteUniverses',
+      label: 'Coleções, jogos e universos (separe por vírgula)',
+      value: favoriteUniverses,
+      onChange: setFavoriteUniverses,
+      placeholder: 'Ex: Hatsune Miku, Persona, Hollow Knight, Kingdom Hearts, Studio Ghibli...',
+      chipBg: 'rgba(99, 102, 241, 0.16)',
+      chipBorder: 'rgba(99, 102, 241, 0.35)',
+    },
+  ];
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700/70 bg-[#12182b] text-slate-100 p-5 sm:p-6 shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700/70 bg-[#12182b] text-slate-100 p-5 sm:p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
             <UserRound className="h-4 w-4" style={{ color: accentHex }} />
@@ -343,72 +382,56 @@ export function PersonalInfoModal({
             </label>
             <input
               type="text"
-              maxLength={140}
+              maxLength={1000}
               value={sizingDetails}
               onChange={(e) => setSizingDetails(e.target.value)}
               placeholder="Ex: Camiseta larga/unissex, anel aro 16, prefiro bijuteria prata"
-              className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
+              className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Curto muito (separe por vírgula)
-              </label>
-              <input
-                type="text"
-                maxLength={120}
-                value={favoriteThings}
-                onChange={(e) => setFavoriteThings(e.target.value)}
-                placeholder="Ex: Lilás, Azul claro, Gatos"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Melhor evitar / alergias (vírgula)
-              </label>
-              <input
-                type="text"
-                maxLength={120}
-                value={avoidThings}
-                onChange={(e) => setAvoidThings(e.target.value)}
-                placeholder="Ex: Cor rosa, perfume doce"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Mimos coringas · Não tem erro (vírgula)
-              </label>
-              <input
-                type="text"
-                maxLength={140}
-                value={quickTreats}
-                onChange={(e) => setQuickTreats(e.target.value)}
-                placeholder="Ex: Chocolate amargo, Café especial, Vale Steam"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Coleções, jogos e universos (vírgula)
-              </label>
-              <input
-                type="text"
-                maxLength={140}
-                value={favoriteUniverses}
-                onChange={(e) => setFavoriteUniverses(e.target.value)}
-                placeholder="Ex: Studio Ghibli, FFXIV, Zelda, Livros"
-                className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
-              />
-            </div>
+          {/* 4 campos amplos sem limite de texto e com prévia das tags */}
+          <div className="space-y-3.5">
+            {preferenceFields.map((field) => {
+              const tags = parseCommaTags(field.value);
+              return (
+                <div
+                  key={field.id}
+                  className="rounded-2xl border border-slate-700/70 bg-slate-900/40 p-3.5"
+                >
+                  <label
+                    htmlFor={field.id}
+                    className="block text-xs font-semibold text-slate-200 mb-2"
+                  >
+                    {field.label}
+                  </label>
+                  <textarea
+                    id={field.id}
+                    rows={3}
+                    value={field.value}
+                    onChange={(e) => field.onChange(e.target.value)}
+                    placeholder={field.placeholder}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950/60 px-3.5 py-2.5 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400 resize-y"
+                  />
+                  {tags.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {tags.map((tag, idx) => (
+                        <span
+                          key={`${field.id}-${idx}`}
+                          className="rounded-full px-2.5 py-0.5 text-[11px] font-medium text-slate-100"
+                          style={{
+                            backgroundColor: field.chipBg,
+                            border: `1px solid ${field.chipBorder}`,
+                          }}
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <div>

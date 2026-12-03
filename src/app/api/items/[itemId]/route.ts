@@ -89,7 +89,7 @@ export async function PATCH(
           : existing.imageUrl,
       priceLabel:
         body.priceLabel !== undefined
-          ? formatPriceLabel(sanitizeText(body.priceLabel, 28))
+          ? formatPriceLabel(sanitizeText(body.priceLabel, 36))
           : existing.priceLabel,
       priority:
         body.priority !== undefined ? sanitizePriority(body.priority) : existing.priority,

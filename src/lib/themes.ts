@@ -629,18 +629,80 @@ export function formatBirthdayShort(day: number | null, month: number | null): s
   return `${dd}/${mm}`;
 }
 
+export const PRICE_CURRENCIES = [
+  { code: 'R$', label: 'R$ Real', placeholder: '149,90' },
+  { code: 'US$', label: 'US$ Dólar', placeholder: '49,90' },
+  { code: '€', label: '€ Euro', placeholder: '35,00' },
+  { code: '¥', label: '¥ Iene', placeholder: '3500' },
+  { code: '£', label: '£ Libra', placeholder: '29,90' },
+  { code: '', label: 'Outra', placeholder: 'Ex: CAD 40, ₩ 15000 ou Até R$ 100' },
+] as const;
+
+export type PriceCurrencyCode = (typeof PRICE_CURRENCIES)[number]['code'];
+
+const KNOWN_CURRENCY_PREFIX_PATTERN =
+  /^(?:r\$|us\$|u\$|\$|€|¥|£|₩|usd|eur|jpy|gbp|brl|cad|aud|ars|krw|chf)\b/i;
+
 /**
- * Formata automaticamente preços numéricos soltos (ex.: "200" -> "R$ 200", "149.90" -> "R$ 149,90"),
- * mantendo textos descritivos (ex.: "Até R$ 100") intactos.
+ * Separa moeda e valor numérico de uma etiqueta de preço salva (ex.: "US$ 49,90" -> { currency: "US$", amount: "49,90" }).
  */
-export function formatPriceLabel(raw: string): string {
-  const trimmed = raw.trim().slice(0, 28);
+export function splitPriceCurrency(raw: string): {
+  currency: PriceCurrencyCode;
+  amount: string;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) return { currency: 'R$', amount: '' };
+
+  const matchers: Array<{ code: PriceCurrencyCode; regex: RegExp }> = [
+    { code: 'R$', regex: /^(?:r\$|brl)\s*(.+)$/i },
+    { code: 'US$', regex: /^(?:us\$|u\$|usd|\$)\s*(.+)$/i },
+    { code: '€', regex: /^(?:€|eur)\s*(.+)$/i },
+    { code: '¥', regex: /^(?:¥|jpy)\s*(.+)$/i },
+    { code: '£', regex: /^(?:£|gbp)\s*(.+)$/i },
+  ];
+
+  for (const { code, regex } of matchers) {
+    const match = trimmed.match(regex);
+    if (match) {
+      return { currency: code, amount: match[1].trim() };
+    }
+  }
+
+  if (/^\d[\d.,]*$/.test(trimmed)) {
+    return { currency: 'R$', amount: trimmed };
+  }
+
+  return { currency: '', amount: trimmed };
+}
+
+/**
+ * Formata automaticamente preços numéricos com a moeda escolhida (padrão `R$`),
+ * respeitando outra moeda já informada ou textos descritivos (ex.: "Até R$ 100", "CAD 40").
+ */
+export function formatPriceLabel(
+  raw: string,
+  currency: PriceCurrencyCode = 'R$',
+): string {
+  const trimmed = raw.trim().slice(0, 36);
   if (!trimmed) return '';
-  if (/^\d{1,6}([.,]\d{1,2})?$/.test(trimmed)) {
-    return `R$ ${trimmed.replace('.', ',')}`;
+  if (currency === '') return trimmed;
+
+  if (
+    KNOWN_CURRENCY_PREFIX_PATTERN.test(trimmed) ||
+    trimmed.startsWith('€') ||
+    trimmed.startsWith('¥') ||
+    trimmed.startsWith('£') ||
+    trimmed.startsWith('₩') ||
+    trimmed.startsWith('$')
+  ) {
+    return trimmed;
+  }
+
+  if (/^\d{1,7}([.,]\d{1,2})?$/.test(trimmed)) {
+    return `${currency} ${trimmed.replace('.', ',')}`;
   }
   if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(trimmed)) {
-    return `R$ ${trimmed}`;
+    return `${currency} ${trimmed}`;
   }
   return trimmed;
 }
