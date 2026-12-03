@@ -138,6 +138,19 @@ export function CustomizeDrawer({
   );
 
   useEffect(() => {
+    if (!pasteEnabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose, pasteEnabled, saving]);
+
+  useEffect(() => {
     if (!pasteEnabled || collapsedMobile || tab !== 'fundo') return;
 
     const handlePaste = (event: ClipboardEvent) => {

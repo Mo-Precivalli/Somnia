@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { parseSecretChat, serializeSecretChat } from './themes.ts';
 import type {
   AccentColorId,
   BackgroundPatternId,
@@ -401,8 +402,11 @@ export type ItemAction =
   | 'friend_check'
   | 'friend_uncheck'
   | 'friend_secret_note'
+  | 'friend_secret_chat_add'
+  | 'friend_secret_chat_delete'
   | 'friend_reveal'
-  | 'owner_received';
+  | 'owner_received'
+  | 'owner_restore';
 
 export function applyItemAction(
   item: WishlistItemRecord,
@@ -461,6 +465,13 @@ export function applyItemAction(
         error: 'Use "Já ganhei!" para arquivar um item do seu próprio cantinho.',
       };
     }
+    if (currentStatus === 'reserved' && item.checkedBy && item.checkedBy !== actorId) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Este presente já está reservado por outro amigo. Combine no chat da vaquinha antes!',
+      };
+    }
     if (
       currentStatus === 'purchased' &&
       item.checkedBy &&
@@ -497,6 +508,13 @@ export function applyItemAction(
         error: 'Apenas quem está presenteando pode liberar ou desfazer o check.',
       };
     }
+    if (item.checkedBy && item.checkedBy !== actorId) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Apenas quem reservou ou comprou este presente pode liberar ou desfazer.',
+      };
+    }
     return {
       ok: true,
       item: {
@@ -505,7 +523,7 @@ export function applyItemAction(
         checkedBy: null,
         checkedAt: null,
         revealedToOwner: false,
-        secretNote: '',
+        secretNote: item.secretNote ?? '',
         updatedAt: nowIso,
       },
     };
@@ -529,6 +547,75 @@ export function applyItemAction(
     };
   }
 
+  if (action === 'friend_secret_chat_add') {
+    if (isOwner) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'O chat da vaquinha é exclusivo para os amigos combinarem o presente.',
+      };
+    }
+    const cleanText = sanitizeText(secretNoteInput, 300);
+    if (!cleanText) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Escreva uma mensagem antes de enviar.',
+      };
+    }
+    const existing = parseSecretChat(item.secretNote ?? '');
+    const msgId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const nextMessages = [
+      ...existing,
+      {
+        id: msgId,
+        authorId: actorId,
+        text: cleanText,
+        createdAt: nowIso,
+      },
+    ].slice(-40);
+    return {
+      ok: true,
+      item: {
+        ...item,
+        secretNote: serializeSecretChat(nextMessages),
+        updatedAt: nowIso,
+      },
+    };
+  }
+
+  if (action === 'friend_secret_chat_delete') {
+    if (isOwner) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'O chat da vaquinha é exclusivo para os amigos.',
+      };
+    }
+    const targetId = sanitizeText(secretNoteInput, 80);
+    const existing = parseSecretChat(item.secretNote ?? '');
+    const target = existing.find((msg) => msg.id === targetId);
+    if (!target) {
+      return { ok: false, status: 404, error: 'Mensagem não encontrada.' };
+    }
+    if (target.authorId !== null && target.authorId !== actorId) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Você só pode apagar mensagens enviadas por você.',
+      };
+    }
+    const remaining = existing.filter((msg) => msg.id !== targetId);
+    return {
+      ok: true,
+      item: {
+        ...item,
+        secretNote: serializeSecretChat(remaining),
+        updatedAt: nowIso,
+      },
+    };
+  }
+
   if (action === 'friend_reveal') {
     if (isOwner) {
       return {
@@ -544,11 +631,46 @@ export function applyItemAction(
         error: 'Marque o item como comprado antes de revelar ao dono.',
       };
     }
+    if (item.checkedBy !== actorId) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Apenas quem comprou o presente pode marcar como já entregue.',
+      };
+    }
     return {
       ok: true,
       item: {
         ...item,
         revealedToOwner: true,
+        updatedAt: nowIso,
+      },
+    };
+  }
+
+  if (action === 'owner_restore') {
+    if (!isOwner) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Apenas o dono do cantinho pode voltar o item para a vitrine.',
+      };
+    }
+    if (!item.revealedToOwner) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Este item ainda não está disponível para restauração.',
+      };
+    }
+    return {
+      ok: true,
+      item: {
+        ...item,
+        purchaseStatus: 'available',
+        checkedBy: null,
+        checkedAt: null,
+        revealedToOwner: false,
         updatedAt: nowIso,
       },
     };

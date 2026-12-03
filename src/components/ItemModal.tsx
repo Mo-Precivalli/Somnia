@@ -117,6 +117,18 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
     return () => window.removeEventListener('paste', handlePaste, true);
   }, [processImageBlob]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose, saving]);
+
   const handleFetchPreview = async () => {
     if (!url.trim()) {
       setPreviewHint('Cole primeiro o link da loja.');
@@ -249,8 +261,14 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
+      onClick={() => {
+        if (!saving) onClose();
+      }}
     >
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700/70 bg-[#12182b] text-slate-100 p-5 sm:p-6 shadow-2xl">
+      <div
+        className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700/70 bg-[#12182b] text-slate-100 p-5 sm:p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
             <Sparkles className="h-4 w-4" style={{ color: accentHex }} />

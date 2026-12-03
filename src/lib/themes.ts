@@ -16,6 +16,18 @@ export function getMemberPreposition(memberId: MemberId): 'do' | 'da' {
   return memberId === 'amanda' || memberId === 'monique' ? 'da' : 'do';
 }
 
+const CLIENT_VALID_MEMBER_IDS = new Set<string>([
+  'thiago',
+  'monique',
+  'amanda',
+  'lucas',
+  'rafael',
+]);
+
+export function isClientMemberId(value: unknown): value is MemberId {
+  return typeof value === 'string' && CLIENT_VALID_MEMBER_IDS.has(value);
+}
+
 export interface PaletteTokens {
   id: ThemePaletteId;
   label: string;
@@ -808,4 +820,108 @@ export function isExternalMirrorableUrl(rawUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Extrai o caminho relativo dentro do bucket `somnia-images` no Supabase Storage.
+ * Retorna `null` se a URL não pertencer ao bucket do Somnia.
+ */
+export function extractSomniaStoragePath(imageUrl: string): string | null {
+  const trimmed = imageUrl.trim();
+  if (!trimmed || trimmed.startsWith('data:')) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const marker = '/storage/v1/object/public/somnia-images/';
+    const idx = parsed.pathname.indexOf(marker);
+    if (idx === -1) return null;
+    const rawPath = decodeURIComponent(parsed.pathname.slice(idx + marker.length)).replace(
+      /^\/+/,
+      '',
+    );
+    if (!rawPath || rawPath.includes('..')) return null;
+    return rawPath;
+  } catch {
+    return null;
+  }
+}
+
+export interface SecretChatMessage {
+  id: string;
+  authorId: MemberId | null;
+  text: string;
+  createdAt: string;
+}
+
+const VALID_CHAT_AUTHORS = new Set<string>(['thiago', 'monique', 'amanda', 'lucas', 'rafael']);
+
+/**
+ * Lê o campo `secretNote` como histórico estruturado de chat da vaquinha,
+ * mantendo retrocompatibilidade automática com recados antigos em texto simples.
+ */
+export function parseSecretChat(raw: string): SecretChatMessage[] {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      if (Array.isArray(parsed)) {
+        const clean: SecretChatMessage[] = [];
+        for (let i = 0; i < parsed.length; i += 1) {
+          const entry = parsed[i] as Record<string, unknown> | null;
+          if (!entry || typeof entry.text !== 'string' || !entry.text.trim()) continue;
+          const authorRaw = typeof entry.authorId === 'string' ? entry.authorId : null;
+          const authorId =
+            authorRaw && VALID_CHAT_AUTHORS.has(authorRaw) ? (authorRaw as MemberId) : null;
+          clean.push({
+            id: typeof entry.id === 'string' && entry.id ? entry.id : `msg-${i}`,
+            authorId,
+            text: entry.text.trim(),
+            createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : '',
+          });
+        }
+        return clean;
+      }
+    } catch {
+      // fallback para texto simples legado
+    }
+  }
+
+  return [
+    {
+      id: 'legacy-note',
+      authorId: null,
+      text: trimmed,
+      createdAt: '',
+    },
+  ];
+}
+
+export function serializeSecretChat(messages: SecretChatMessage[]): string {
+  if (!messages.length) return '';
+  return JSON.stringify(messages);
+}
+
+/**
+ * Formata data/hora curta de mensagens do chat secreto em português amigável.
+ */
+export function formatChatTime(iso: string, nowMs: number = Date.now()): string {
+  if (!iso) return '';
+  const parsedMs = Date.parse(iso);
+  if (Number.isNaN(parsedMs)) return '';
+
+  const d = new Date(parsedMs);
+  const now = new Date(nowMs);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const msgDayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((todayStart - msgDayStart) / 86_400_000);
+
+  if (diffDays === 0) return `Hoje às ${hh}:${min}`;
+  if (diffDays === 1) return `Ontem às ${hh}:${min}`;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm} ${hh}:${min}`;
 }

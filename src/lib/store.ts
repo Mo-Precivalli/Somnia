@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { purgeExpiredArchivedItems, resolvePurchaseStatus, SIXTY_DAYS_MS } from './domain';
+import { extractSomniaStoragePath } from './themes';
 import type {
   MemberId,
   MemberRecord,
@@ -468,12 +469,62 @@ async function ensureSupabaseMembersSeeded(client: SupabaseClient): Promise<Memb
 
 // --- API pública do Store ---
 
+let lastSupabasePurgeMs = 0;
+const SUPABASE_PURGE_INTERVAL_MS = 10 * 60 * 1000;
+
+/**
+ * Remove uma imagem antiga do Supabase Storage caso ela não seja mais referenciada
+ * em nenhum perfil (avatar/capa) ou item da vitrine.
+ */
+export async function deleteUnusedStorageImage(candidateUrl: string): Promise<void> {
+  if (getStorageMode() !== 'supabase') return;
+  const storagePath = extractSomniaStoragePath(candidateUrl);
+  if (!storagePath) return;
+
+  try {
+    const client = getSupabaseClient();
+    const trimmed = candidateUrl.trim();
+
+    const [{ data: memberRows }, { data: itemRows }] = await Promise.all([
+      client.from('somnia_members').select('avatar_url, theme'),
+      client.from('somnia_items').select('id').eq('image_url', trimmed).limit(1),
+    ]);
+
+    if ((itemRows ?? []).length > 0) return;
+
+    const stillInMember = (memberRows ?? []).some((row) => {
+      const r = row as { avatar_url?: string | null; theme?: { bannerUrl?: string } | null };
+      return r.avatar_url === trimmed || r.theme?.bannerUrl === trimmed;
+    });
+    if (stillInMember) return;
+
+    const { error } = await client.storage.from(STORAGE_BUCKET).remove([storagePath]);
+    if (error) {
+      console.warn('Não foi possível remover imagem órfã do Storage:', error.message);
+    }
+  } catch (err) {
+    console.warn('Erro ao limpar imagem órfã do Storage:', err);
+  }
+}
+
 export async function loadDatabase(): Promise<SomniaDatabase> {
   if (getStorageMode() === 'supabase') {
     const client = getSupabaseClient();
-    const cutoffIso = new Date(Date.now() - SIXTY_DAYS_MS).toISOString();
+    const nowMs = Date.now();
 
-    await client.from('somnia_items').delete().lt('checked_at', cutoffIso);
+    if (nowMs - lastSupabasePurgeMs > SUPABASE_PURGE_INTERVAL_MS) {
+      lastSupabasePurgeMs = nowMs;
+      const cutoffIso = new Date(nowMs - SIXTY_DAYS_MS).toISOString();
+      const { data: expiredRows } = await client
+        .from('somnia_items')
+        .select('image_url')
+        .lt('checked_at', cutoffIso);
+      await client.from('somnia_items').delete().lt('checked_at', cutoffIso);
+      for (const row of expiredRows ?? []) {
+        const img = (row as { image_url?: string | null }).image_url;
+        if (img) void deleteUnusedStorageImage(img);
+      }
+    }
 
     const [members, itemsResult] = await Promise.all([
       ensureSupabaseMembersSeeded(client),

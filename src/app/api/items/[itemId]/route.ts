@@ -9,7 +9,7 @@ import {
   type ItemAction,
 } from '@/lib/domain';
 import { getCurrentViewerId } from '@/lib/session';
-import { deleteItem, getItemById, saveItem } from '@/lib/store';
+import { deleteItem, deleteUnusedStorageImage, getItemById, saveItem } from '@/lib/store';
 import { formatPriceLabel } from '@/lib/themes';
 
 const VALID_ACTIONS = new Set<ItemAction>([
@@ -17,8 +17,11 @@ const VALID_ACTIONS = new Set<ItemAction>([
   'friend_check',
   'friend_uncheck',
   'friend_secret_note',
+  'friend_secret_chat_add',
+  'friend_secret_chat_delete',
   'friend_reveal',
   'owner_received',
+  'owner_restore',
 ]);
 
 export async function PATCH(
@@ -97,6 +100,10 @@ export async function PATCH(
       updatedAt: new Date().toISOString(),
     });
 
+    if (existing.imageUrl && existing.imageUrl !== updated.imageUrl) {
+      await deleteUnusedStorageImage(existing.imageUrl);
+    }
+
     return NextResponse.json({ item: toPublicWishlistItem(updated, viewerId) });
   } catch (error) {
     console.error('Erro em PATCH /api/items/[itemId]:', error);
@@ -131,6 +138,9 @@ export async function DELETE(
     }
 
     await deleteItem(itemId);
+    if (existing.imageUrl) {
+      await deleteUnusedStorageImage(existing.imageUrl);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Erro em DELETE /api/items/[itemId]:', error);

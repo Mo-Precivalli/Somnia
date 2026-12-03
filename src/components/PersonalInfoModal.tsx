@@ -26,6 +26,7 @@ import {
 } from '@/lib/image-client';
 import { getContrastTextColor, MONTH_NAMES_PT, parseCommaTags } from '@/lib/themes';
 import type { PublicMember } from '@/lib/types';
+import { StyledSelect } from './StyledSelect';
 
 interface PersonalInfoModalProps {
   member: PublicMember;
@@ -77,6 +78,18 @@ export function PersonalInfoModal({
   useEffect(() => {
     setAvatarPreviewError(false);
   }, [avatarUrl]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose, saving]);
 
   const processAvatarBlob = useCallback(async (blob: Blob, sourceLabel: string) => {
     setError('');
@@ -267,8 +280,14 @@ export function PersonalInfoModal({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
+      onClick={() => {
+        if (!saving) onClose();
+      }}
     >
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700/70 bg-[#12182b] text-slate-100 p-5 sm:p-6 shadow-2xl">
+      <div
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700/70 bg-[#12182b] text-slate-100 p-5 sm:p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-lg font-bold text-white flex items-center gap-2">
             <UserRound className="h-4 w-4" style={{ color: accentHex }} />
@@ -307,7 +326,7 @@ export function PersonalInfoModal({
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                 Aniversário (dia / mês)
               </label>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-stretch">
                 <input
                   type="number"
                   min={1}
@@ -317,18 +336,20 @@ export function PersonalInfoModal({
                   placeholder="Dia"
                   className="w-20 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400"
                 />
-                <select
+                <StyledSelect
+                  ariaLabel="Mês do aniversário"
                   value={birthdayMonth}
-                  onChange={(e) => setBirthdayMonth(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400"
-                >
-                  <option value="">Mês</option>
-                  {MONTH_NAMES_PT.map((label, idx) => (
-                    <option key={label} value={idx + 1}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setBirthdayMonth}
+                  accentHex={accentHex}
+                  options={[
+                    { value: '', label: 'Mês' },
+                    ...MONTH_NAMES_PT.map((label, idx) => ({
+                      value: String(idx + 1),
+                      label,
+                    })),
+                  ]}
+                  className="flex-1"
+                />
               </div>
             </div>
           </div>

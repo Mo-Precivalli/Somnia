@@ -14,12 +14,13 @@ import { MemberAvatar } from './MemberAvatar';
 
 interface ProfileGateProps {
   members: PublicMember[];
+  targetMember?: PublicMember | null;
   onAuthenticated: (memberId: MemberId) => Promise<void>;
 }
 
 const KEYPAD_DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-export function ProfileGate({ members, onAuthenticated }: ProfileGateProps) {
+export function ProfileGate({ members, targetMember, onAuthenticated }: ProfileGateProps) {
   const [selectedMember, setSelectedMember] = useState<PublicMember | null>(null);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -99,6 +100,15 @@ export function ProfileGate({ members, onAuthenticated }: ProfileGateProps) {
             Escolha seu perfil para montar seu cantinho, ver os desejos da galera e manter as
             surpresas em segredo.
           </p>
+          {targetMember && (
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-indigo-400/35 bg-indigo-500/15 px-4 py-1.5 text-xs font-semibold text-indigo-200">
+              <span>{targetMember.avatarEmoji}</span>
+              <span>
+                Você abriu o link do Cantinho {getMemberPreposition(targetMember.id)}{' '}
+                <strong>{targetMember.name}</strong> — entre com seu perfil para acessar!
+              </span>
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -188,8 +198,18 @@ export function ProfileGate({ members, onAuthenticated }: ProfileGateProps) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="pin-dialog-title"
+          onClick={() => {
+            if (!submitting) {
+              setSelectedMember(null);
+              setPin('');
+              setError('');
+            }
+          }}
         >
-          <div className="relative w-full max-w-sm rounded-3xl border border-slate-700/70 bg-[#11172b] p-6 shadow-2xl">
+          <div
+            className="relative w-full max-w-sm rounded-3xl border border-slate-700/70 bg-[#11172b] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               onClick={() => {

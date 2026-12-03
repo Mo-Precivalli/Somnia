@@ -17,6 +17,7 @@ import {
   isPrivateOrReservedIp,
 } from '../src/lib/link-preview-utils.ts';
 import {
+  extractSomniaStoragePath,
   formatPriceLabel,
   formatRelativeUpdatedAt,
   getContrastTextColor,
@@ -27,6 +28,8 @@ import {
   normalizeMemberTheme,
   parseCommaTags,
   parsePriceForSort,
+  parseSecretChat,
+  serializeSecretChat,
   splitPriceCurrency,
 } from '../src/lib/themes.ts';
 import type { MemberRecord, SomniaDatabase, WishlistItemRecord } from '../src/lib/types.ts';
@@ -400,4 +403,105 @@ test('formatPriceLabel e splitPriceCurrency suportam Real e outras moedas intern
   assert.deepEqual(splitPriceCurrency('200'), { currency: 'R$', amount: '200' });
   assert.deepEqual(splitPriceCurrency('CAD 40'), { currency: '', amount: 'CAD 40' });
   assert.deepEqual(splitPriceCurrency(''), { currency: 'R$', amount: '' });
+});
+
+test('Proteção de reserva/compra, chat da vaquinha, restauração do dono e limpeza de URL do Storage', () => {
+  const nowIso = '2026-12-03T18:00:00.000Z';
+  const baseItem = makeItem();
+
+  // Lucas reserva
+  const reservedRes = applyItemAction(baseItem, 'lucas', 'friend_reserve', nowIso);
+  assert.equal(reservedRes.ok, true);
+  if (!reservedRes.ok) return;
+
+  // Rafael não pode liberar nem comprar por cima da reserva do Lucas
+  const otherUncheck = applyItemAction(reservedRes.item, 'rafael', 'friend_uncheck', nowIso);
+  assert.equal(otherUncheck.ok, false);
+  if (!otherUncheck.ok) assert.equal(otherUncheck.status, 403);
+
+  const otherBuy = applyItemAction(reservedRes.item, 'rafael', 'friend_check', nowIso);
+  assert.equal(otherBuy.ok, false);
+  if (!otherBuy.ok) assert.equal(otherBuy.status, 409);
+
+  // Chat da vaquinha permite múltiplos autores sem apagar recados anteriores
+  const chat1 = applyItemAction(
+    reservedRes.item,
+    'monique',
+    'friend_secret_chat_add',
+    nowIso,
+    'Racha metade comigo, Lucas?',
+  );
+  assert.equal(chat1.ok, true);
+  if (!chat1.ok) return;
+
+  const chat2 = applyItemAction(
+    chat1.item,
+    'lucas',
+    'friend_secret_chat_add',
+    nowIso,
+    'Fechado! Eu pago agora e você me faz o Pix.',
+  );
+  assert.equal(chat2.ok, true);
+  if (!chat2.ok) return;
+
+  // Dono não pode mandar mensagem no chat secreto nem apagar mensagem
+  const ownerAdd = applyItemAction(chat2.item, 'thiago', 'friend_secret_chat_add', nowIso, 'Oi');
+  assert.equal(ownerAdd.ok, false);
+
+  const parsed = parseSecretChat(chat2.item.secretNote);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].authorId, 'monique');
+  assert.equal(parsed[1].authorId, 'lucas');
+
+  // Rafael não pode apagar mensagem da Monique
+  const wrongDelete = applyItemAction(
+    chat2.item,
+    'rafael',
+    'friend_secret_chat_delete',
+    nowIso,
+    parsed[0].id,
+  );
+  assert.equal(wrongDelete.ok, false);
+
+  // Monique pode apagar a própria mensagem
+  const moniqueDelete = applyItemAction(
+    chat2.item,
+    'monique',
+    'friend_secret_chat_delete',
+    nowIso,
+    parsed[0].id,
+  );
+  assert.equal(moniqueDelete.ok, true);
+  if (!moniqueDelete.ok) return;
+  assert.equal(parseSecretChat(moniqueDelete.item.secretNote).length, 1);
+
+  // Liberar a própria reserva preserva o chat da vaquinha
+  const lucasUncheck = applyItemAction(moniqueDelete.item, 'lucas', 'friend_uncheck', nowIso);
+  assert.equal(lucasUncheck.ok, true);
+  if (!lucasUncheck.ok) return;
+  assert.equal(lucasUncheck.item.purchaseStatus, 'available');
+  assert.equal(parseSecretChat(lucasUncheck.item.secretNote).length, 1);
+
+  // Retrocompatibilidade com texto legado
+  assert.equal(parseSecretChat('Recado antigo')[0].text, 'Recado antigo');
+  assert.equal(serializeSecretChat([]), '');
+
+  // Dono pode restaurar item marcado com "Já ganhei!" de volta à vitrine
+  const received = applyItemAction(baseItem, 'thiago', 'owner_received', nowIso);
+  assert.equal(received.ok, true);
+  if (!received.ok) return;
+  const restored = applyItemAction(received.item, 'thiago', 'owner_restore', nowIso);
+  assert.equal(restored.ok, true);
+  if (!restored.ok) return;
+  assert.equal(restored.item.revealedToOwner, false);
+  assert.equal(restored.item.purchaseStatus, 'available');
+
+  // Extração de caminho no bucket somnia-images para limpeza de órfãs
+  assert.equal(
+    extractSomniaStoragePath(
+      'https://xcmixlrazfafeogbnipo.supabase.co/storage/v1/object/public/somnia-images/thiago/1700-foto.jpg',
+    ),
+    'thiago/1700-foto.jpg',
+  );
+  assert.equal(extractSomniaStoragePath('https://site-externo.com/foto.webp'), null);
 });

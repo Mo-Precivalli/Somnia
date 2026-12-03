@@ -7,7 +7,7 @@ import {
   toPublicMember,
 } from '@/lib/domain';
 import { getCurrentViewerId } from '@/lib/session';
-import { getMemberById, saveMember } from '@/lib/store';
+import { deleteUnusedStorageImage, getMemberById, saveMember } from '@/lib/store';
 import type { MemberTheme } from '@/lib/types';
 
 function parseNullableInt(value: unknown, min: number, max: number): number | null {
@@ -112,6 +112,13 @@ export async function PATCH(
       theme: sanitizeTheme(body.theme, existing.theme),
       updatedAt: new Date().toISOString(),
     });
+
+    if (existing.avatarUrl && existing.avatarUrl !== updated.avatarUrl) {
+      await deleteUnusedStorageImage(existing.avatarUrl);
+    }
+    if (existing.theme.bannerUrl && existing.theme.bannerUrl !== updated.theme.bannerUrl) {
+      await deleteUnusedStorageImage(existing.theme.bannerUrl);
+    }
 
     return NextResponse.json({ member: toPublicMember(updated) });
   } catch (error) {
