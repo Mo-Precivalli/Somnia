@@ -7,8 +7,6 @@ import {
   Cake,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
   ExternalLink,
   Eye,
@@ -129,7 +127,6 @@ export function MemberSpace({
   const isOwner = viewerId === owner.id;
   const [previewAsVisitor, setPreviewAsVisitor] = useState(false);
   const effectiveIsOwner = isOwner && !previewAsVisitor;
-  const [sizingExpanded, setSizingExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<'vitrine' | 'arquivo'>('vitrine');
   const [priorityFilter, setPriorityFilter] = useState<'todas' | ItemPriority>('todas');
   const [sortMode, setSortMode] = useState<SortMode>('recentes');
@@ -234,9 +231,12 @@ export function MemberSpace({
     return formatRelativeUpdatedAt(new Date(latestMs).toISOString());
   }, [owner.updatedAt, vitrineItems]);
 
-  const hasSizingBlock = Boolean(
-    owner.clothingSize || owner.shoeSize || owner.sizingDetails,
+  const sizingDetailTags = useMemo(
+    () => parseCommaTags(owner.sizingDetails),
+    [owner.sizingDetails],
   );
+  const hasBasicSizing = Boolean(owner.clothingSize || owner.shoeSize);
+  const hasSizingBlock = hasBasicSizing || sizingDetailTags.length > 0;
   const favoriteTags = useMemo(
     () => parseCommaTags(owner.favoriteThings),
     [owner.favoriteThings],
@@ -689,67 +689,76 @@ export function MemberSpace({
                             : favoriteTags.length > 0 || avoidTags.length > 0
                               ? 'md:col-span-4'
                               : 'md:col-span-12'
+                        } flex flex-col ${
+                          sizingDetailTags.length === 0 ? 'justify-center' : ''
                         } rounded-2xl px-4 py-3`}
                         style={bentoCardStyle}
                       >
-                        <span
-                          className="block text-[10px] font-bold uppercase tracking-wider mb-2"
-                          style={{ color: accent.hex }}
-                        >
-                          Medidas
-                        </span>
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                          {owner.clothingSize && (
-                            <div>
-                              <span
-                                className="block text-[10px] uppercase"
-                                style={{ color: palette.textSecondary }}
-                              >
-                                Roupa
-                              </span>
-                              <span className="text-sm font-extrabold">{owner.clothingSize}</span>
-                            </div>
-                          )}
-                          {owner.shoeSize && (
-                            <div>
-                              <span
-                                className="block text-[10px] uppercase"
-                                style={{ color: palette.textSecondary }}
-                              >
-                                Calçado
-                              </span>
-                              <span className="text-sm font-extrabold">{owner.shoeSize}</span>
-                            </div>
-                          )}
-                        </div>
-                        {owner.sizingDetails && (
-                          <div className="mt-2 pt-2 border-t" style={{ borderColor: palette.borderColor }}>
-                            <button
-                              type="button"
-                              onClick={() => setSizingExpanded((v) => !v)}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer hover:underline"
+                        {hasBasicSizing && (
+                          <div>
+                            <span
+                              className="block text-[10px] font-bold uppercase tracking-wider mb-2"
                               style={{ color: accent.hex }}
                             >
-                              {sizingExpanded ? (
-                                <>
-                                  <ChevronUp className="h-3.5 w-3.5" />
-                                  Ocultar detalhes
-                                </>
-                              ) : (
-                                <>
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                  Detalhes de medidas
-                                </>
+                              Medidas
+                            </span>
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                              {owner.clothingSize && (
+                                <div>
+                                  <span
+                                    className="block text-[10px] uppercase"
+                                    style={{ color: palette.textSecondary }}
+                                  >
+                                    Roupa
+                                  </span>
+                                  <span className="text-sm font-extrabold">
+                                    {owner.clothingSize}
+                                  </span>
+                                </div>
                               )}
-                            </button>
-                            {sizingExpanded && (
-                              <p
-                                className="mt-1.5 text-xs leading-relaxed"
-                                style={{ color: palette.textSecondary }}
-                              >
-                                {owner.sizingDetails}
-                              </p>
-                            )}
+                              {owner.shoeSize && (
+                                <div>
+                                  <span
+                                    className="block text-[10px] uppercase"
+                                    style={{ color: palette.textSecondary }}
+                                  >
+                                    Calçado
+                                  </span>
+                                  <span className="text-sm font-extrabold">{owner.shoeSize}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {sizingDetailTags.length > 0 && (
+                          <div
+                            className={hasBasicSizing ? 'mt-3 pt-3 border-t' : ''}
+                            style={
+                              hasBasicSizing ? { borderColor: palette.borderColor } : undefined
+                            }
+                          >
+                            <span
+                              className="block text-[10px] font-bold uppercase tracking-wider mb-2"
+                              style={{ color: accent.hex }}
+                            >
+                              Detalhes adicionais
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {sizingDetailTags.map((tag, idx) => (
+                                <span
+                                  key={`${tag}-${idx}`}
+                                  className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                                  style={{
+                                    backgroundColor: accent.softHex,
+                                    border: `1px solid ${accent.hex}44`,
+                                    color: palette.textPrimary,
+                                  }}
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         )}
                       </div>

@@ -379,7 +379,7 @@ export function PersonalInfoModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Detalhes de medidas e acessórios (opcional)
+              Detalhes adicionais de medidas e acessórios (separe por vírgula)
             </label>
             <input
               type="text"
@@ -389,6 +389,22 @@ export function PersonalInfoModal({
               placeholder="Ex: Camiseta larga/unissex, anel aro 16, prefiro bijuteria prata"
               className="w-full rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400"
             />
+            {parseCommaTags(sizingDetails).length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {parseCommaTags(sizingDetails).map((tag, idx) => (
+                  <span
+                    key={`sizing-${idx}`}
+                    className="rounded-full px-2.5 py-0.5 text-[11px] font-medium text-slate-100"
+                    style={{
+                      backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                      border: '1px solid rgba(139, 92, 246, 0.35)',
+                    }}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 4 campos amplos sem limite de texto e com prévia das tags */}
