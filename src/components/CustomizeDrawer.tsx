@@ -56,6 +56,7 @@ import {
 interface CustomizeDrawerProps {
   member: PublicMember;
   draftTheme: MemberTheme;
+  pasteEnabled?: boolean;
   onDraftChange: (theme: MemberTheme) => void;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -66,6 +67,7 @@ type StudioTab = 'cores' | 'fundo' | 'estilo';
 export function CustomizeDrawer({
   member,
   draftTheme,
+  pasteEnabled = true,
   onDraftChange,
   onClose,
   onSaved,
@@ -136,15 +138,9 @@ export function CustomizeDrawer({
   );
 
   useEffect(() => {
+    if (!pasteEnabled || collapsedMobile || tab !== 'fundo') return;
+
     const handlePaste = (event: ClipboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') &&
-        !event.clipboardData?.files?.length
-      ) {
-        // Ainda processa se o clipboard contiver imagem colada diretamente
-      }
       const items = event.clipboardData?.items;
       if (!items) return;
       for (const item of Array.from(items)) {
@@ -161,7 +157,7 @@ export function CustomizeDrawer({
 
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [processBannerBlob]);
+  }, [collapsedMobile, pasteEnabled, processBannerBlob, tab]);
 
   const handleBannerUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

@@ -108,6 +108,7 @@ export function PersonalInfoModal({
           const blob = item.getAsFile();
           if (blob) {
             event.preventDefault();
+            event.stopImmediatePropagation();
             void processAvatarBlob(blob, 'Imagem colada (Ctrl+V)');
             return;
           }
@@ -115,8 +116,8 @@ export function PersonalInfoModal({
       }
     };
 
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
+    window.addEventListener('paste', handlePaste, true);
+    return () => window.removeEventListener('paste', handlePaste, true);
   }, [processAvatarBlob]);
 
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {

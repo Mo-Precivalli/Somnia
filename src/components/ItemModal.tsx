@@ -105,6 +105,7 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
           const blob = item.getAsFile();
           if (blob) {
             event.preventDefault();
+            event.stopImmediatePropagation();
             void processImageBlob(blob, 'Imagem colada (Ctrl+V)');
             return;
           }
@@ -112,8 +113,8 @@ export function ItemModal({ initialItem, accentHex, onClose, onSaved }: ItemModa
       }
     };
 
-    window.addEventListener('paste', handlePaste);
-    return () => window.removeEventListener('paste', handlePaste);
+    window.addEventListener('paste', handlePaste, true);
+    return () => window.removeEventListener('paste', handlePaste, true);
   }, [processImageBlob]);
 
   const handleFetchPreview = async () => {

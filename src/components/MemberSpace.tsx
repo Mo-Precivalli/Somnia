@@ -1546,6 +1546,7 @@ export function MemberSpace({
         <CustomizeDrawer
           member={owner}
           draftTheme={draftTheme}
+          pasteEnabled={!infoModalOpen && !itemModalOpen}
           onDraftChange={setDraftTheme}
           onClose={() => {
             setDraftTheme(owner.theme);
